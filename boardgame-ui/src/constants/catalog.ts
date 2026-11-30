@@ -104,9 +104,10 @@ export const GAMES: Game[] = [
     key: 'diceThrone',
     name: '王权骰铸 Dice Throne',
     zone: 'narrative',
-    playable: false,
-    desc: '敬请期待',
+    playable: true,
+    desc: '2-4 人英雄混战：骰型发动技能，卡牌改变战局',
     story: '英雄各持一枚命运之骰，组合出专属战技。掷出的点数既是武器，也是需要管理人品与风险的赌注。',
+    players: 4,
     mechanisms: ['骰子驱动', '角色能力（不对称）', '卡牌辅助'],
   },
   {
@@ -127,6 +128,16 @@ export const GAMES: Game[] = [
     story: '蒸汽与焦炭推动伯明翰的运河和铁路。建厂、铺轨、运煤、卖酒，在两个时代的产业浪潮里把小作坊经营成城市命脉。',
     mechanisms: ['网络构建', '经济/资源管理', '手牌管理（轻卡驱）'],
   },
+  {
+    key: 'root',
+    name: '茂林源记 Root',
+    zone: 'strategy',
+    playable: true,
+    desc: '森林夺权 · 不对称派系 · 2-4 人',
+    story: '猫侯爵的伐木场吞食森林，鹰王朝垂涎旧日的王座，林地联盟在树根间点燃反抗，流浪者在各方之间穿行。四股势力以完全不同的方式争夺同一片林地——谁先把自己的旗帜插满森林，谁就是这里新的律法。',
+    players: 4,
+    mechanisms: ['不对称派系', '长线布局', '资源运营', '领地控制'],
+  },
 ]
 
 /** 已配置海报的游戏 key，对应 public/posters/{key}.webp */
@@ -138,7 +149,22 @@ export const POSTER_GAME_KEYS = new Set([
   'halliGalli',
   'avalon',
   'brass',
+  'root',
 ])
+
+/**
+ * 有独立展示板块的游戏（不可对战但要给美术/规则预留位置）。
+ * 板块内容现已并入规则页图鉴；此表保留路由供规则页嵌入与直接访问。
+ * 键为 game.key，值为板块路由。
+ */
+export const GAME_BOARD_ROUTES: Record<string, string> = {
+  root: '/root',
+}
+
+/** 游戏是否有独立展示板块；返回板块路由，未登记则 undefined */
+export function boardRouteOf(gameKey: unknown): string | undefined {
+  return typeof gameKey === 'string' ? GAME_BOARD_ROUTES[gameKey] : undefined
+}
 
 export function findZone(key: unknown): Zone | undefined {
   return ZONES.find((z) => z.key === key)

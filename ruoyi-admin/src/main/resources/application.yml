@@ -124,9 +124,21 @@ security:
     - /ws/splendor
     - /ws/splendor/**
     - /api/splendor/**
+    # 德国心脏病 WebSocket（REST 仍走 Bearer token）
+    - /ws/halli-galli
+    - /ws/halli-galli/**
+    # 胡闹运动会 WebSocket（REST 仍走 Bearer token）
+    - /ws/magical-athlete
+    - /ws/magical-athlete/**
     # 印加宝藏 WebSocket（REST 仍走 Bearer token）
     - /ws/incan-gold
     - /ws/incan-gold/**
+    # 茂林源记 WebSocket（REST 仍走 Bearer token）
+    - /ws/root
+    - /ws/root/**
+    # 王权投铸 WebSocket（REST 仍走 Bearer token）
+    - /ws/dice-throne
+    - /ws/dice-throne/**
     # 平台在线人数（只读统计，允许未登录查看）
     - /api/online
     # 游戏定义目录（大厅 NEW 图标所需，只读，允许未登录查看）

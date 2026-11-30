@@ -12,7 +12,14 @@ import { useRoom } from '@/composables/useRoom'
 import { useSystemNotices } from '@/composables/useSystemNotices'
 import { useUserStore } from '@/store/user'
 import type { Game } from '@/constants/catalog'
-import { GAMES, ZONES, POSTER_GAME_KEYS, gamesInZone, resolveLevel } from '@/constants/catalog'
+import {
+  GAMES,
+  ZONES,
+  POSTER_GAME_KEYS,
+  gamesInZone,
+  resolveLevel,
+  boardRouteOf,
+} from '@/constants/catalog'
 import { findRuleBook } from '@/constants/rules'
 import ZoneGrid from '@/components/ZoneGrid.vue'
 import GameList from '@/components/GameList.vue'
@@ -103,7 +110,12 @@ async function loadGameDefinitions(): Promise<void> {
   try {
     const data = await getGameDefinitions()
     if (data?.success && data.games?.length) {
-      catalogGames.value = toCatalogGames(data.games)
+      const serverGames = toCatalogGames(data.games)
+      // 有独立展示板块的游戏（如茂林源记）即使后端 game_definition 未登记，
+      // 也保留静态目录入口，避免数据库迁移延迟导致板块从大厅消失。
+      const serverKeys = new Set(serverGames.map((g) => g.key))
+      const boardFallbacks = GAMES.filter((g) => boardRouteOf(g.key) && !serverKeys.has(g.key))
+      catalogGames.value = [...serverGames, ...boardFallbacks]
       newGameKeys.value = collectNewGameKeys(data.games)
     }
   } catch {
@@ -324,6 +336,12 @@ function goDesign(): void {
   router.push('/design')
 }
 
+/** 进入不可对战游戏的展示板块（美术/规则预留位） */
+function openBoard(gameKey: string): void {
+  const route = boardRouteOf(gameKey)
+  if (route) router.push(route)
+}
+
 // 轮询生命周期严格绑定 level 2；immediate 覆盖深链直达房间层
 watch(
   () => nav.value.level,
@@ -420,8 +438,21 @@ onUnmounted(() => {
               userStore.userInfo?.nickName || userStore.userInfo?.userName || '未登录'
             }}</span>
           </button>
-          <button type="button" class="btn btn-ghost btn-sm" @click="handleLogout">
+          <button
+            v-if="userStore.isLogin"
+            type="button"
+            class="btn btn-ghost btn-sm"
+            @click="handleLogout"
+          >
             退出登录
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn btn-ghost btn-sm lobby-login-link"
+            @click="router.push({ path: '/login', query: { redirect: route.fullPath } })"
+          >
+            去登录
           </button>
         </div>
       </div>
@@ -534,6 +565,7 @@ onUnmounted(() => {
         :new-keys="newGameKeys"
         @select="openGame"
         @rules="(key) => router.push(`/rules/${key}`)"
+        @board="openBoard"
       />
 
       <!-- level 2：房间操作 + 房间列表 -->
@@ -778,6 +810,11 @@ onUnmounted(() => {
   font-size: 14px;
   color: var(--muted);
   min-width: 0;
+}
+.lobby-login-link {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
 }
 .online-badge {
   display: inline-flex;

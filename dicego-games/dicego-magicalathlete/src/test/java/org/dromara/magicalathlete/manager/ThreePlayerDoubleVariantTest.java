@@ -10,8 +10,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * M5 3 人双角色变体（可选开关）：四批轮抽 8 张/人、暗选累计 2 名、6 个参赛号、
+ * 3 人双角色变体（可选开关）：两批轮抽 4 张/人、暗选累计 2 名、6 个参赛号、
  * 回合内依次行动两名选手、奖牌/铜币按 lane→真实座位归并。
+ * 每人最多 4 名，每场派 2 名，因此该变体共 2 场比赛。
  */
 class ThreePlayerDoubleVariantTest {
 
@@ -26,7 +27,7 @@ class ThreePlayerDoubleVariantTest {
         return room;
     }
 
-    /** 走完四批轮抽（每手取牌池第一张） */
+    /** 走完两批轮抽（每手取牌池第一张） */
     private static void finishDraft(MagicalAthleteRoom room) {
         int guard = 0;
         while (room.getPhase() == MagicalAthleteRoom.Phase.DRAFT && guard++ < 40) {
@@ -37,7 +38,7 @@ class ThreePlayerDoubleVariantTest {
             assertEquals(MagicalAthleteRoom.PickResult.SUCCESS,
                 room.pickRacer(NAMES[seat - 1], snap.pool().get(0)));
         }
-        assertEquals(MagicalAthleteRoom.Phase.MUSTER, room.getPhase(), "四批选完进入 MUSTER");
+        assertEquals(MagicalAthleteRoom.Phase.MUSTER, room.getPhase(), "两批选完进入 MUSTER");
     }
 
     /** 为指定玩家提交本场 2 名未用过的选手（顺序即固定出场顺序） */
@@ -68,22 +69,24 @@ class ThreePlayerDoubleVariantTest {
     }
 
     @Test
-    void fourBatchesGiveEightCardsPerSeat() {
+    void twoBatchesGiveFourCardsPerSeat() {
         MagicalAthleteRoom room = doubleRoom();
         int picks = 0;
         while (room.getPhase() == MagicalAthleteRoom.Phase.DRAFT) {
             MagicalAthleteSnapshotVO snap = room.snapshot();
             assertNotNull(snap.currentSeatNo());
             assertEquals(6, snap.pickOrder().size(), "每批 6 手");
-            assertTrue(snap.batch() >= 0 && snap.batch() <= 3);
+            assertTrue(snap.batch() >= 0 && snap.batch() <= 1);
+            assertEquals(2, snap.totalBatches(), "轮抽批次由服务端下发");
+            assertEquals(4, snap.racersPerPlayer(), "每人最多 4 名");
             room.pickRacer(NAMES[snap.currentSeatNo() - 1], snap.pool().get(0));
             picks++;
-            assertTrue(picks <= 24);
+            assertTrue(picks <= 12);
         }
-        assertEquals(24, picks, "四批 × 6 手 = 24 手");
+        assertEquals(12, picks, "两批 × 6 手 = 12 手");
         for (int seat = 1; seat <= 3; seat++) {
-            assertEquals(8, room.snapshot(NAMES[seat - 1]).hands().get(seat).size(),
-                "每人 8 张手牌");
+            assertEquals(4, room.snapshot(NAMES[seat - 1]).hands().get(seat).size(),
+                "每人 4 张手牌");
         }
     }
 
@@ -173,13 +176,13 @@ class ThreePlayerDoubleVariantTest {
     }
 
     @Test
-    void fourRacesUseAllEightCardsAndFinish() {
+    void twoRacesUseAllFourCardsAndFinish() {
         MagicalAthleteRoom room = doubleRoom();
         finishDraft(room);
-        for (int r = 1; r <= 4; r++) {
+        for (int r = 1; r <= 2; r++) {
             for (int seat = 1; seat <= 3; seat++) {
                 assertEquals(2, readyTwo(room, NAMES[seat - 1], seat).size(),
-                    "第 " + r + " 场座位 " + seat + " 应能选满 2 名（8 张手牌恰好够 4 场）");
+                    "第 " + r + " 场座位 " + seat + " 应能选满 2 名（4 张手牌恰好够 2 场）");
             }
             assertEquals(MagicalAthleteRoom.Phase.RACE, room.getPhase(), "第 " + r + " 场应开赛");
             long after = System.currentTimeMillis() + 21_000;

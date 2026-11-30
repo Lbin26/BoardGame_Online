@@ -142,6 +142,10 @@ racerAbilities:
   twin: { name: 双胞胎, type: copy, effect: 赛前可复制上一场冠军能力，包含其赛前能力 }
 
 # ---- 设计扩展：模式与结算语义 ----
+# 注意：以下 variants 是官方规则数据（2 人/3 人双角色官方为每人 8 名）。
+# 当前在线实现统一收紧为“每人最多 4 名选手”：两批蛇形、每次 2n 手、共 4n 手；
+# 双角色变体每场仍派 2 名，因此实现中的总场次为 2（而非官方 4 场）。
+# 规则数据保持不变，实现差异记录在 docs/superpowers/specs/2026-11-22-magical-athlete-protocol.md §11.3。
 variants:
   normal:
     players: [3, 6]

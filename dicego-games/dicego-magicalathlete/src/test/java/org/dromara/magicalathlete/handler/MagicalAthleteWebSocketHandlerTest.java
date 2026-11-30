@@ -115,10 +115,10 @@ class MagicalAthleteWebSocketHandlerTest {
         assertEquals(1, room.snapshot().hands().get(1).size());
     }
 
-    /** 通过 WS 走完 2 人局两批轮抽（每批 8 手），进入 MUSTER */
+    /** 通过 WS 走完 2 人局两批轮抽（每批 4 手，共 8 手），进入 MUSTER */
     private void finishDraftViaWs() throws Exception {
         handler.handleTextMessage(alice, new TextMessage("{\"type\":\"START_GAME\",\"payload\":{}}"));
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < 8; i++) {
             JsonNode snap = find(received(alice), "STATE_SYNC");
             int seat = snap.path("payload").path("currentSeatNo").asInt();
             String key = snap.path("payload").path("pool").get(0).asText();

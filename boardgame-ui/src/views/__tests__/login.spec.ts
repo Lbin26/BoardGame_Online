@@ -76,6 +76,15 @@ describe('login brand', () => {
   })
 })
 
+describe('username prefill', () => {
+  it('prefills the username passed from registration', async () => {
+    mocks.route.query = { username: 'newuser' }
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect((wrapper.findAll('input')[0].element as HTMLInputElement).value).toBe('newuser')
+  })
+})
+
 describe('login captcha single-use retry', () => {
   it('refreshes captcha after login failure and retry uses new uuid', async () => {
     const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as any)

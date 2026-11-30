@@ -1,0 +1,7 @@
+game: ../game.yaml
+sim: economy
+from: subsystems.economy
+overrides:
+  policy: { type: static }
+  turns: 20
+out: economy-static-report.md

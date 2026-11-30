@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     validateGame: vi.fn(),
     runSim: vi.fn(),
     runSweep: vi.fn(),
+    remixGame: vi.fn(),
   },
 }))
 
@@ -87,10 +88,11 @@ afterEach(() => {
 })
 
 describe('design 工作台', () => {
-  it('渲染三页签与对话式提示；样本卡片名可见', async () => {
+  it('渲染四页签与对话式提示；样本卡片名可见', async () => {
     const w = mountDesign()
     await flushPromises()
     const tabs = w.findAll('.el-tabs__item').map((t) => t.text())
+    expect(tabs.some((t) => t.includes('关键词重组'))).toBe(true)
     expect(tabs.some((t) => t.includes('样本库'))).toBe(true)
     expect(tabs.some((t) => t.includes('机制库'))).toBe(true)
     expect(tabs.some((t) => t.includes('模拟工作台'))).toBe(true)
@@ -110,6 +112,67 @@ describe('design 工作台', () => {
     await w.find('.mech-search input').setValue('Deck Building')
     expect(w.findAll('.mech-item')).toHaveLength(1)
     expect(w.find('.mech-item').text()).toContain('牌库构筑')
+  })
+
+  it('关键词重组：拆分输入 → 调 API → 展示命中机制/模板/草案', async () => {
+    mocks.api.remixGame.mockResolvedValue({
+      text: 'schemaVersion: 1\nmeta:\n  key: betrayRace\n',
+      matched: [{ key: 'hidden-roles', name: '隐藏身份', via: ['背叛'] }],
+      templateName: 'hidden-info',
+      templateLabel: '有限信息/推理',
+      configText: '# 非平衡结论\ngame: betrayRace.yaml\nsim: economy\n',
+      warnings: ['数值模板「有限信息/推理」仅为起点'],
+    })
+    const w = mountDesign()
+    await flushPromises()
+    await switchTab(w, '关键词重组')
+    await w.find('.input-row input').setValue('背叛 竞速，有限信息')
+    await buttonByText(w, '生成草案')!.trigger('click')
+    await flushPromises()
+    expect(mocks.api.remixGame).toHaveBeenCalledWith(['背叛', '竞速', '有限信息'], undefined)
+    expect(w.text()).toContain('隐藏身份（背叛）')
+    expect(w.text()).toContain('数值模板：有限信息/推理 · hidden-info')
+    expect(w.find('.draft').text()).toContain('schemaVersion: 1')
+  })
+
+  it('标签重组 → 送入工作台：自动切页签、填充双编辑器、显示来源并直接跑模拟', async () => {
+    const draftText = 'schemaVersion: 1\nmeta:\n  key: betrayRace\nsubsystems:\n  economy: {}\n'
+    const configText = '# 非平衡结论\ngame: betrayRace.yaml\nsim: economy\nfrom: subsystems.economy\n'
+    mocks.api.remixGame.mockResolvedValue({
+      text: draftText,
+      matched: [{ key: 'hidden-roles', name: '隐藏身份', via: ['背叛'] }],
+      templateName: 'hidden-info',
+      templateLabel: '有限信息/推理',
+      configText,
+      warnings: [],
+    })
+    mocks.api.runSim.mockResolvedValue({
+      result: { totalVp: 3 }, md: '# economy 模拟报告\n', json: '{}', seed: 42, runs: 10000,
+    })
+    const w = mountDesign()
+    await flushPromises()
+    await w.find('.input-row input').setValue('背叛')
+    await buttonByText(w, '生成草案')!.trigger('click')
+    await flushPromises()
+    await buttonByText(w, '去模拟')!.trigger('click')
+    await flushPromises()
+
+    // 自动切到工作台，且两个编辑器拿到草案与配置（无需手动复制粘贴）
+    expect(w.findAll('.el-tabs__item').find(t => t.text().includes('模拟工作台'))!.classes()).toContain('is-active')
+    const areas = w.findAll('textarea')
+    expect(areas[0].element.value).toBe(draftText)
+    expect(areas[1].element.value).toBe(configText)
+    expect(w.text()).toContain('来自「关键词重组」的草案')
+    expect(w.text()).toContain('有限信息/推理 · hidden-info')
+    expect(w.text()).toContain('非平衡结论')
+
+    await buttonByText(w, '运行模拟')!.trigger('click')
+    await flushPromises()
+    expect(mocks.api.runSim).toHaveBeenCalledWith({ gameText: draftText, configText })
+
+    // 用户改动草案后来源提示消失，避免把编辑后的文档误标为模板草案
+    await w.findAll('textarea')[0].setValue('manual edit')
+    expect(w.text()).not.toContain('来自「关键词重组」的草案')
   })
 
   it('选 diceThrone 预置填充两 textarea；xiangqi 预置显示演示警示', async () => {

@@ -1,0 +1,193 @@
+{
+  "id": "iron-sentinel",
+  "name": "铁卫",
+  "description": "近战坦克/控制型英雄，擅长防御反击、削弱对手和单体压制。",
+  "maxHp": 50,
+  "diceFaces": [
+    { "value": 1, "name": "盾击", "icon": "🛡️", "color": "#4488cc" },
+    { "value": 2, "name": "盾击", "icon": "🛡️", "color": "#4488cc" },
+    { "value": 3, "name": "盾击", "icon": "🛡️", "color": "#4488cc" },
+    { "value": 4, "name": "重斩", "icon": "⚔️", "color": "#aaaaaa" },
+    { "value": 5, "name": "铁壁", "icon": "🛡️", "color": "#336699" },
+    { "value": 6, "name": "复仇", "icon": "💢", "color": "#cc3333" }
+  ],
+  "skills": [
+    {
+      "id": "shield-bash",
+      "name": "盾牌猛击",
+      "description": "造成盾击面数量点伤害，施加虚弱（目标伤害减半）",
+      "requiredPattern": { "type": "count", "faceName": "盾击", "min": 3 },
+      "damagePerFace": { "base": 0, "faceName": "盾击", "perFace": 1 },
+      "attack": true,
+      "effects": [
+        { "type": "damage", "value": 0, "target": "target", "description": "每个盾击面造成1点伤害" }
+      ],
+      "targetTokens": [
+        { "tokenType": "WEAKNESS", "stacks": 1 }
+      ],
+      "upgradeBonusFace": "盾击"
+    },
+    {
+      "id": "heavy-slash",
+      "name": "重斩连击",
+      "description": "每个重斩面造成3点伤害，有盾击面时额外施加1层破甲",
+      "requiredPattern": { "type": "count", "faceName": "重斩", "min": 2 },
+      "damagePerFace": { "base": 0, "faceName": "重斩", "perFace": 3 },
+      "attack": true,
+      "effects": [
+        { "type": "damage", "value": 0, "target": "target", "description": "每个重斩面造成3点伤害" },
+        { "type": "conditional_damage", "target": "target", "description": "有盾击面时施加1层破甲" }
+      ],
+      "conditionalToken": {
+        "triggerFace": "盾击", "tokenType": "ARMOR_BREAK", "stacks": 1, "target": "target"
+      },
+      "upgradeBonusFace": "重斩"
+    },
+    {
+      "id": "fortress",
+      "name": "坚不可摧",
+      "description": "回复铁壁面×2点HP，获得铁壁面数量的铁壁token",
+      "requiredPattern": { "type": "count", "faceName": "铁壁", "min": 3 },
+      "flatDamage": 0,
+      "attack": false,
+      "effects": [
+        { "type": "heal", "value": 0, "target": "self", "description": "回复铁壁面数量×2的HP" }
+      ],
+      "healPerFace": { "faceName": "铁壁", "perFace": 2, "upgradeBonus": 2 },
+      "selfTokens": [
+        { "tokenType": "IRON_WALL", "stacks": 0, "dynamicFace": "铁壁", "perFace": 1 }
+      ]
+    },
+    {
+      "id": "vengeance",
+      "name": "复仇反击",
+      "description": "造成4点伤害并施加嘲讽；若本回合被该对手攻击过则伤害翻倍为8",
+      "requiredPattern": { "type": "exact_set", "faces": { "复仇": 1 } },
+      "flatDamage": 4,
+      "attack": true,
+      "effects": [
+        { "type": "conditional_damage", "target": "target", "description": "本回合被该对手攻击过则伤害翻倍为8" }
+      ],
+      "targetTokens": [
+        { "tokenType": "TAUNT", "stacks": 1 }
+      ],
+      "doubleIfAttackedByTarget": true
+    }
+  ],
+  "defenseSkill": {
+    "name": "铁壁防御",
+    "baseDice": 2,
+    "description": "投2个防御骰，每个铁壁token额外+1防御骰",
+    "mode": "BLOCK"
+  },
+  "tokens": [
+    {
+      "type": "ARMOR_BREAK", "name": "破甲", "maxStacks": 3, "debuff": true,
+      "description": "受到攻击时每层额外受到2点伤害，持续"
+    },
+    {
+      "type": "IRON_WALL", "name": "铁壁", "maxStacks": 3, "debuff": false,
+      "description": "防御阶段每层额外获得1个防御骰，受攻击结算后移除1层"
+    },
+    {
+      "type": "TAUNT", "name": "嘲讽", "maxStacks": 1, "debuff": true,
+      "description": "下回合进攻投掷阶段必须选择施加者为目标，回合结束时移除"
+    },
+    {
+      "type": "WEAKNESS", "name": "虚弱", "maxStacks": 1, "debuff": true,
+      "description": "造成的伤害减半（向下取整），回合结束时移除"
+    }
+  ],
+  "cardDeck": [
+    {
+      "id": "is-shield-wall", "name": "盾墙", "type": "ACTION", "cpCost": 2,
+      "description": "获得2层铁壁token",
+      "effects": [{ "type": "applyToken", "tokenType": "IRON_WALL", "target": "self", "value": 2 }]
+    },
+    {
+      "id": "is-war-cry", "name": "战吼", "type": "ACTION", "cpCost": 1,
+      "description": "对目标施加嘲讽",
+      "effects": [{ "type": "applyToken", "tokenType": "TAUNT", "target": "enemy" }]
+    },
+    {
+      "id": "is-armor-crush", "name": "碎甲一击", "type": "ACTION", "cpCost": 2,
+      "description": "造成3点伤害并施加1层破甲",
+      "effects": [
+        { "type": "damage", "value": 3, "target": "enemy" },
+        { "type": "applyToken", "tokenType": "ARMOR_BREAK", "target": "enemy" }
+      ]
+    },
+    {
+      "id": "is-second-wind", "name": "再起", "type": "ACTION", "cpCost": 1,
+      "description": "回复3点HP",
+      "effects": [{ "type": "heal", "value": 3, "target": "self" }]
+    },
+    {
+      "id": "is-rally", "name": "集结", "type": "ACTION", "cpCost": 0,
+      "description": "抽1张牌并获得1点CP",
+      "effects": [
+        { "type": "draw", "value": 1, "target": "self" },
+        { "type": "cpGain", "value": 1, "target": "self" }
+      ]
+    },
+    {
+      "id": "is-shield-strike", "name": "盾击", "type": "ACTION", "cpCost": 1,
+      "description": "造成2点伤害",
+      "effects": [{ "type": "damage", "value": 2, "target": "enemy" }]
+    },
+    {
+      "id": "is-reinforce", "name": "加固防御", "type": "ACTION", "cpCost": 1,
+      "description": "获得2点CP",
+      "effects": [{ "type": "cpGain", "value": 2, "target": "self" }]
+    },
+    {
+      "id": "is-cleaving-strike", "name": "裂地斩", "type": "ACTION", "cpCost": 3,
+      "description": "造成6点伤害",
+      "effects": [{ "type": "damage", "value": 6, "target": "enemy" }]
+    },
+    {
+      "id": "is-upgrade-shield", "name": "盾击强化", "type": "UPGRADE", "cpCost": 3,
+      "description": "升级盾牌猛击：每个盾击面额外+1伤害",
+      "effects": [{ "type": "modifySkill", "target": "self" }],
+      "upgradeTarget": "shield-bash"
+    },
+    {
+      "id": "is-upgrade-slash", "name": "重斩强化", "type": "UPGRADE", "cpCost": 3,
+      "description": "升级重斩连击：每个重斩面额外+1伤害",
+      "effects": [{ "type": "modifySkill", "target": "self" }],
+      "upgradeTarget": "heavy-slash"
+    },
+    {
+      "id": "is-iron-will", "name": "钢铁意志", "type": "ACTION", "cpCost": 2,
+      "description": "回复4点HP并获得1层铁壁",
+      "effects": [
+        { "type": "heal", "value": 4, "target": "self" },
+        { "type": "applyToken", "tokenType": "IRON_WALL", "target": "self" }
+      ]
+    },
+    {
+      "id": "is-bash", "name": "猛击", "type": "ACTION", "cpCost": 1,
+      "description": "造成4点伤害",
+      "effects": [{ "type": "damage", "value": 4, "target": "enemy" }]
+    },
+    {
+      "id": "is-fortify", "name": "筑防", "type": "ACTION", "cpCost": 1,
+      "description": "抽2张牌",
+      "effects": [{ "type": "draw", "value": 2, "target": "self" }]
+    },
+    {
+      "id": "is-break-armor", "name": "碎甲重击", "type": "ACTION", "cpCost": 2,
+      "description": "造成3点伤害并施加1层破甲",
+      "effects": [
+        { "type": "damage", "value": 3, "target": "enemy" },
+        { "type": "applyToken", "tokenType": "ARMOR_BREAK", "target": "enemy" }
+      ]
+    },
+    {
+      "id": "is-upgrade-fortress", "name": "堡垒强化", "type": "UPGRADE", "cpCost": 3,
+      "description": "升级坚不可摧：额外回复2点HP",
+      "effects": [{ "type": "modifySkill", "target": "self" }],
+      "upgradeTarget": "fortress"
+    }
+  ]
+}

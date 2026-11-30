@@ -327,6 +327,7 @@ public class MagicalAthleteWebSocketHandler extends AbstractGameWebSocketHandler
             case NOT_YOUR_TURN -> "还没轮到你选";
             case RACER_NOT_IN_POOL -> "该选手不在当前牌池";
             case DRAFT_FINISHED -> "轮抽已结束";
+            case HAND_FULL -> "每人最多只能拥有 4 名选手";
             default -> "无法选择";
         };
     }

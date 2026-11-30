@@ -1,0 +1,50 @@
+schemaVersion: 1
+meta:
+  key: betrayRace
+  name: 背叛 + 竞速 + 有限信息·重组草案
+  players:
+    min: 2
+    max: 4
+  durationMin: 30
+mechanisms:
+  - hidden-roles
+  - logical-deduction
+  - progress-track
+components:
+  resources:
+    - key: token
+      name: 通用token
+turnStructure:
+  phases:
+    - key: phase1
+      name: 隐藏身份
+      summary: 围绕「隐藏身份」做一次选择，更新状态后进入下一阶段。命中线索：背叛
+    - key: phase2
+      name: 逻辑推理
+      summary: 围绕「逻辑推理」做一次选择，更新状态后进入下一阶段。命中线索：有限信息
+    - key: phase3
+      name: 进度轨
+      summary: 围绕「进度轨」做一次选择，更新状态后进入下一阶段。命中线索：竞速
+subsystems:
+  economy:
+    resources:
+      - token
+    initial:
+      token: 0
+    perTurn:
+      - resource: token
+        produce: 3
+        consume: 0
+    actions:
+      - key: spend
+        name: 消费得分
+        cost:
+          token: 3
+        vp: 1
+    stallK: 3
+  scoring:
+    endTrigger: 任一玩家达到 10 VP，完成当前轮后终局
+    vpSources:
+      - key: spend
+        name: 消费得分
+        description: 每次花费 3 token 得 1 VP

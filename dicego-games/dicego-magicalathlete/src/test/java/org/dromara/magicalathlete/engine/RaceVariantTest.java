@@ -6,41 +6,20 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** M5 3 人双角色变体：选序、批次、手牌数、lane↔seat 映射 */
+/** 人数变体：轮抽统一每人 4 名，变体只改每场派出人数与总场次 */
 class RaceVariantTest {
-
-    @Test
-    void threeDoublePickOrderMatchesRulebook() {
-        assertEquals(List.of(1, 2, 3, 3, 2, 1), DraftOrder.threeDoubleSnake(0), "ABCCBA");
-        assertEquals(List.of(2, 3, 1, 1, 3, 2), DraftOrder.threeDoubleSnake(1), "BCAACB");
-        assertEquals(List.of(3, 1, 2, 2, 1, 3), DraftOrder.threeDoubleSnake(2), "CABBAC");
-        assertEquals(List.of(1, 2, 3, 3, 2, 1), DraftOrder.threeDoubleSnake(3), "ABCCBA");
-        assertEquals(4, DraftOrder.threeDoubleBatchCount());
-        assertThrows(IllegalArgumentException.class, () -> DraftOrder.threeDoubleSnake(4));
-    }
-
-    @Test
-    void threeDoubleBatchGivesEachSeatTwoPicks() {
-        for (int batch = 0; batch < 4; batch++) {
-            List<Integer> order = DraftOrder.threeDoubleSnake(batch);
-            assertEquals(6, order.size());
-            for (int seat = 1; seat <= 3; seat++) {
-                final int s = seat;
-                assertEquals(2, order.stream().filter(x -> x == s).count(),
-                    "第 " + batch + " 批座位 " + seat + " 应恰好选 2 张");
-            }
-        }
-    }
 
     @Test
     void variantParameters() {
         assertEquals(1, RaceVariant.NORMAL.racersPerSeat());
         assertEquals(2, RaceVariant.THREE_DOUBLE.racersPerSeat());
         assertEquals(2, RaceVariant.NORMAL.batchCount());
-        assertEquals(4, RaceVariant.THREE_DOUBLE.batchCount());
+        assertEquals(2, RaceVariant.THREE_DOUBLE.batchCount(), "所有变体统一两批");
         assertEquals(6, RaceVariant.THREE_DOUBLE.poolSize(3));
-        assertEquals(8, RaceVariant.THREE_DOUBLE.racersPerPlayer(3));
+        assertEquals(4, RaceVariant.THREE_DOUBLE.racersPerPlayer(3), "每人最多 4 名");
         assertEquals(6, RaceVariant.THREE_DOUBLE.laneCount(3));
+        assertEquals(4, RaceVariant.NORMAL.totalRaces());
+        assertEquals(2, RaceVariant.THREE_DOUBLE.totalRaces(), "双角色每场 2 名，4 名只够 2 场");
     }
 
     @Test
@@ -79,20 +58,21 @@ class RaceVariantTest {
     }
 
     @Test
-    void draftSessionFourBatchesEightCardsEach() {
+    void doubleVariantDraftGivesFourCardsEach() {
         DraftSession s = new DraftSession(2026L, 3, RaceVariant.THREE_DOUBLE);
         int picks = 0;
         while (!s.finished()) {
             Integer seat = s.currentSeatNo();
             assertNotNull(seat);
+            assertEquals(6, s.pickOrder().size(), "每批 6 手");
             String key = s.pool().isEmpty() ? null : s.pool().get(0).key();
             assertTrue(s.pick(seat, key).ok());
             picks++;
-            assertTrue(picks <= 24, "四批共 24 手，实际 " + picks);
+            assertTrue(picks <= 12, "两批共 12 手");
         }
-        assertEquals(24, picks, "4 批 × 6 手 = 24 手");
+        assertEquals(12, picks, "2 批 × 6 手 = 12 手");
         for (int seat = 1; seat <= 3; seat++) {
-            assertEquals(8, s.hands().get(seat).size(), "每人 8 张");
+            assertEquals(4, s.hands().get(seat).size(), "每人 4 张");
         }
     }
 
@@ -108,5 +88,12 @@ class RaceVariantTest {
         }
         assertEquals(12, picks);
         for (int seat = 1; seat <= 3; seat++) assertEquals(4, s.hands().get(seat).size());
+    }
+
+    @Test
+    void everyVariantUsesSameSnakeOrder() {
+        assertEquals(List.of(1, 2, 3, 3, 2, 1), RaceVariant.NORMAL.pickOrder(3, 0));
+        assertEquals(RaceVariant.NORMAL.pickOrder(3, 1), RaceVariant.THREE_DOUBLE.pickOrder(3, 1));
+        assertEquals(RaceVariant.NORMAL.pickOrder(2, 0), RaceVariant.TWO_PLAYER.pickOrder(2, 0));
     }
 }

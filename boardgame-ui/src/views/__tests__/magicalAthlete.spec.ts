@@ -304,16 +304,19 @@ describe('M5 3 人双角色变体前端适配', () => {
     expect(mocks.send).toHaveBeenCalledWith({ type: 'START_GAME', payload: {} })
   })
 
-  it('DRAFT：双角色局轮抽批次显示为 4 批', async () => {
+  it('DRAFT：轮抽批次读服务端下发值，双角色变体也只显示 2 批', async () => {
     const w = mount(MagicalAthlete, { global: { plugins: [ElementPlus] } })
     await flushPromises()
     const snap = draftSnapshot(2)
     ;(snap.payload as any).variant = 'THREE_DOUBLE'
     ;(snap.payload as any).racersPerSeat = 2
+    ;(snap.payload as any).totalBatches = 2
+    ;(snap.payload as any).racersPerPlayer = 4
     mocks.onMessage!(snap)
     await flushPromises()
 
-    expect(w.text()).toContain('/4 批')
+    expect(w.text()).toContain('/2 批')
+    expect(w.text()).not.toContain('/4 批')
   })
 
   it('MUSTER 双角色：已选 1 名时仍可点第二张，选满后手牌区隐藏', async () => {

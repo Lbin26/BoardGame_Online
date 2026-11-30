@@ -25,6 +25,22 @@ export interface RunResponse {
   runs: number
 }
 
+/** 关键词重组草案返回体 */
+export interface RemixResponse {
+  text: string
+  matched: { key: string; name: string; via: string[] }[]
+  templateName: string
+  templateLabel: string
+  /** 与草案同源的可跑 economy 模拟配置，可直接送入工作台 */
+  configText: string
+  warnings: string[]
+}
+
+/** 关键词 → 机制重组草案（拼装 + 校验在服务端完成） */
+export function remixGame(keywords: string[], key?: string): Promise<RemixResponse> {
+  return rawRequest.post('/design-api/remix', { keywords, key })
+}
+
 /** 参数扫描返回体 */
 export interface SweepResponse {
   rows: { value: number | string; result: Record<string, unknown> }[]

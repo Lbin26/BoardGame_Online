@@ -1,5 +1,6 @@
 # 机制词汇单一事实来源：catalog.ts 全部标签 + 设计扩展机制
 # 每个机制声明归属分区（可多区）；游戏归区按主导机制（沿用 import-boardgame 判例）
+# experiences = 玩家会怎么形容这种体验，供「关键词 → 机制 key」检索使用
 zones: [party, family, strategy, card, narrative, abstract, heavy]
 mechanisms:
   # —— 轻策/派对区 ——
@@ -7,179 +8,221 @@ mechanisms:
     name: 同时行动
     nameEn: Simultaneous Action Selection
     zones: [party]
+    experiences: [同时出招, 暗选, 猜对手, 不等待, 心理博弈]
   - key: reaction
     name: 反应
     nameEn: Reaction / Real-time
     zones: [party]
+    experiences: [手速, 抢拍, 紧张, 实时, 眼疾手快]
   - key: word-guessing
     name: 猜词
     nameEn: Word Guessing
     zones: [party]
+    experiences: [猜词, 提示, 心有灵犀, 沟通受限, 只言片语]
   - key: bluffing
     name: 吹牛
     nameEn: Bluffing
     zones: [party]
+    experiences: [吹牛, 骗人, 虚张声势, 识破, 诈唬]
   # —— 家庭/聚会区 ——
   - key: set-collection
     name: 成套收集
     nameEn: Set Collection
     zones: [family, card]
+    experiences: [收集, 凑套, 囤货, 成套, 集齐]
   - key: tile-placement
     name: 板块放置
     nameEn: Tile Placement
     zones: [family]
+    experiences: [拼接, 摆块, 版图, 建造, 铺开]
   - key: light-dice-strategy
     name: 骰子轻策
     nameEn: Light Dice Strategy
     zones: [family]
+    experiences: [掷骰, 轻量, 看运气, 骰子, 轻松]
   - key: trading-negotiation
     name: 交易谈判
     nameEn: Trading & Negotiation
     zones: [family]
+    experiences: [交易, 谈判, 讨价还价, 交换, 拉近关系]
   # —— 策略核心区 ——
   - key: worker-placement
     name: 工人放置
     nameEn: Worker Placement
     zones: [strategy]
+    experiences: [占位, 抢位, 派工人, 卡位, 先手]
   - key: engine-building
     name: 引擎构建
     nameEn: Engine Building
     zones: [strategy, card]
+    experiences: [引擎, 滚雪球, 前期投资, 加速, 成长, 越玩越强]
   - key: area-control
     name: 区域控制
     nameEn: Area Control / Influence
     zones: [strategy]
+    experiences: [占地, 抢地盘, 势力范围, 争夺, 围殴领先者]
   - key: route-building
     name: 路线构建
     nameEn: Route / Network Building
     zones: [strategy]
+    experiences: [修路, 连线, 路线, 连通, 建铁路]
   - key: action-point-allocation
     name: 行动点分配
     nameEn: Action Point Allocation
     zones: [strategy]
+    experiences: [行动点, 有限行动, 每回合几步, 取舍, 做不完]
   # —— 卡牌区 ——
   - key: hand-management
     name: 手牌管理
     nameEn: Hand Management
     zones: [card, heavy]
     aliases: [手牌管理（轻卡驱）]
+    experiences: [手牌, 留牌, 出牌时机, 卡牌取舍, 弃牌]
   - key: deck-building
     name: 牌库构建
     nameEn: Deck Building
     zones: [card]
+    experiences: [组牌, 牌库, 抽牌, 买牌强化, 构筑]
   - key: card-driven
     name: 卡牌驱动
     nameEn: Card Driven
     zones: [card]
+    experiences: [卡牌驱动, 事件卡, 打牌触发, 靠牌行动]
   - key: drafting
     name: 轮抽
     nameEn: Drafting
     zones: [card, party]
     aliases: [轮抽轻量版]
+    experiences: [轮抽, 选牌, 传递, 抢好牌, 读对手意图]
   - key: multi-use-cards
     name: 多用途卡牌
     nameEn: Multi-use Cards
     zones: [card]
+    experiences: [一牌多用, 多用途, 取舍, 两张皮]
   # —— 美式/叙事区 ——
   - key: cooperation
     name: 合作
     nameEn: Cooperative Play
     zones: [narrative]
+    experiences: [合作, 组队, 共同对抗, 团队, 一起赢一起输]
   - key: legacy
     name: 传承
     nameEn: Legacy
     zones: [narrative]
+    experiences: [传承, 跨局, 战役, 永久改变, 贴纸]
   - key: narrative
     name: 叙事
     nameEn: Narrative / Storytelling
     zones: [narrative]
+    experiences: [剧情, 故事, 叙事, 分支, 沉浸]
   - key: hidden-roles
     name: 隐藏身份
     nameEn: Hidden Roles
     zones: [narrative]
+    experiences: [背叛, 内鬼, 身份, 隐藏阵营, 谁是卧底, 阵营对抗]
   - key: combat-resolution
     name: 战斗结算
     nameEn: Combat Resolution
     zones: [narrative]
+    experiences: [战斗, 打架, 对抗, 攻击防御, 打boss]
   # —— 抽象/双人区 ——
   - key: abstract-chess
     name: 抽象棋
     nameEn: Abstract Strategy
     zones: [abstract]
+    experiences: [纯策略, 无随机, 抽象, 棋类, 烧脑, 算尽]
   - key: pattern-building
     name: 模式构建
     nameEn: Pattern Building
     zones: [abstract]
+    experiences: [拼图案, 图案, 摆放约束, 对称]
   - key: logical-deduction
     name: 逻辑推理
     nameEn: Logical Deduction
     zones: [abstract, narrative]
     aliases: [推理/演绎]
+    experiences: [推理, 演绎, 线索, 破案, 有限信息, 猜真相]
   # —— 硬核/重策区 ——
   - key: heavy-composite
     name: 资源管理+引擎+路线+推轨的复合体
     nameEn: Heavy Composite (Resource + Engine + Route + Track)
     zones: [heavy]
+    experiences: [硬核, 重策, 复杂, 多系统, 长局, 烧脑]
   # —— 游戏级标签（不在区词汇中的） ——
   - key: dice-driven
     name: 骰子驱动
     nameEn: Dice Driven
     zones: [narrative, family]
+    experiences: [骰子, 掷骰, 随机, 运气, 改骰面]
   - key: card-assist
     name: 卡牌辅助
     nameEn: Card-assisted Abilities
     zones: [narrative, card]
+    experiences: [卡牌辅助, 能力升级, 角色卡, 技能]
   - key: voting
     name: 投票
     nameEn: Voting
     zones: [narrative, party]
+    experiences: [投票, 表决, 票权, 民主决策, 拉票]
   - key: network-building
     name: 网络构建
     nameEn: Network Building
     zones: [heavy, strategy]
+    experiences: [网络, 互联, 节点, 连通效应, 基建]
   - key: economic-management
     name: 经济/资源管理
     nameEn: Economic / Resource Management
     zones: [heavy, strategy]
+    experiences: [资源管理, 经济, 生产消费, 稀缺, 资源紧张, 缺钱]
   # —— 设计扩展机制 ——
   - key: auction
     name: 拍卖竞价
     nameEn: Auction / Bidding
     zones: [strategy, heavy]
+    experiences: [拍卖, 竞价, 出价, 暗标, 赢家诅咒]
   - key: secret-objectives
     name: 秘密目标
     nameEn: Secret Objectives
     zones: [strategy, card, heavy]
+    experiences: [秘密目标, 隐藏任务, 暗中目标, 私下计划]
   - key: progress-track
     name: 进度轨
     nameEn: Progress Track
     zones: [strategy, heavy]
+    experiences: [竞速, 进度, 赛道, 推进, 升级轨, 冲线]
   - key: dice-placement
     name: 骰子放置
     nameEn: Dice Placement
     zones: [strategy, family]
+    experiences: [骰子放位, 面值, 骰子工人, 改面]
   - key: pick-up-and-deliver
     name: 拾取运送
     nameEn: Pick-up and Deliver
     zones: [strategy, heavy]
+    experiences: [运输, 送货, 物流, 跑商, 供需]
   - key: stock-holding
     name: 股份持有
     nameEn: Stock Holding
     zones: [heavy]
+    experiences: [股票, 股份, 投资, 分红, 控股]
   - key: time-track
     name: 时间轨
     nameEn: Time Track
     zones: [strategy, heavy]
+    experiences: [时间, 行动耗时, 日程, 时间管理, 慢行动]
   - key: variable-player-powers
     name: 可变玩家能力
     nameEn: Variable Player Powers
     zones: [narrative, strategy]
     aliases: [角色能力（不对称）]
+    experiences: [角色能力, 不对称, 选角, 特殊能力, 每人不一样]
   - key: grid-movement
     name: 网格移动
     nameEn: Grid Movement
     zones: [abstract, strategy]
+    experiences: [移动, 走位, 网格, 棋盘移动, 位置]
   - key: push-your-luck
     name: 押注博弈
     nameEn: Push Your Luck
     zones: [family, party, narrative]
+    experiences: [赌, 冒险, 见好就收, 爆掉, 押注, 贪心]

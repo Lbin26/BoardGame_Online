@@ -8,6 +8,10 @@ import { runSim, writeReport } from './report.js'
 import { runSweep } from './sim/sweep.js'
 import { diceExact, type CompareOp } from './sim/dice.js'
 import { cardsExact } from './sim/cards.js'
+import { loadVocabulary } from './schema/vocabulary.js'
+import { validateText } from './schema/load.js'
+import { assembleGame, writeSimConfigs } from './assemble.js'
+import { writeFileSync, mkdirSync } from 'node:fs'
 
 const OPS: CompareOp[] = ['>=', '>', '<=', '<', '=']
 
@@ -121,10 +125,39 @@ function runAdHocCards(args: string[]): void {
   console.log(`expectedDrawsToFirst: ${r.expectedDrawsToFirst.toFixed(4)}`)
 }
 
+function runRemix(args: string[]): void {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { key: { type: 'string' }, out: { type: 'string' } },
+    allowPositionals: true,
+    strict: true,
+  })
+  const keywords = positionals
+  if (keywords.length === 0) throw new Error('用法: remix <关键词...> [--key camelCase] [--out file.yaml]')
+  const result = assembleGame(loadVocabulary(), keywords, values.key)
+  const check = validateText(result.text)
+  for (const w of result.warnings) console.error(`警告: ${w}`)
+  console.error('选中机制: ' + result.matched.map(m => `${m.key}(${m.via.join('、')})`).join(', '))
+  console.error(`数值模板: ${result.templateLabel} (${result.templateName})`)
+  if (!check.ok) {
+    for (const e of check.errors) console.error(e)
+    throw new Error('草案未通过校验，未写出文件')
+  }
+  if (values.out) {
+    mkdirSync(path.dirname(values.out), { recursive: true })
+    writeFileSync(values.out, result.text, 'utf-8')
+    console.log(`OK ${values.out}（校验通过）`)
+    for (const p of writeSimConfigs(values.out)) console.log(`模拟配置 ${p}`)
+  } else {
+    console.log(result.text)
+  }
+}
+
 function main(): void {
   const [cmd, ...rest] = process.argv.slice(2)
   try {
     switch (cmd) {
+      case 'remix': return runRemix(rest)
       case 'validate': return runValidate(rest)
       case 'dice':
         return rest.includes('--config') ? runConfigSim('dice', rest) : runAdHocDice(rest)
@@ -135,7 +168,7 @@ function main(): void {
       case 'sweep':
         return runConfigSim(cmd, rest)
       default:
-        throw new Error(`未知子命令: ${cmd ?? '(空)'}（允许 validate/dice/cards/economy/conflict/sweep）`)
+        throw new Error(`未知子命令: ${cmd ?? '(空)'}（允许 remix/validate/dice/cards/economy/conflict/sweep）`)
     }
   } catch (e) {
     const err = e as NodeJS.ErrnoException

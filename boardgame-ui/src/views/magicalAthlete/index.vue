@@ -274,10 +274,11 @@ const mySeat = computed(() => {
 })
 const phase = computed(() => snapshot.value?.phase ?? 'WAITING')
 
-/** M5 3 人双角色变体：普通局 racersPerSeat=1 / 总批次=2；双角色 2 / 4 */
+/** 3 人双角色变体只影响每场派出人数，不再影响轮抽批次 */
 const isDoubleVariant = computed(() => (snapshot.value?.variant ?? 'NORMAL') === 'THREE_DOUBLE')
 const racersPerSeat = computed(() => snapshot.value?.racersPerSeat ?? 1)
-const totalBatches = computed(() => (isDoubleVariant.value ? 4 : 2))
+/** 轮抽总批次由服务端下发；所有变体统一两批 */
+const totalBatches = computed(() => snapshot.value?.totalBatches ?? 2)
 /** 房主开局时的变体开关（仅恰好 3 人入座时可开启） */
 const useDoubleVariant = ref(false)
 const canOfferDouble = computed(() => seatedCount.value === 3)
@@ -762,10 +763,10 @@ function cardStyle(key: string): Record<string, string> {
       </div>
       <div class="waiting-ops">
         <el-button v-if="mySeat" size="small" @click="leaveSeat">🚶 起身</el-button>
-        <!-- M5：恰好 3 人入座时房主可开启双角色变体（四批轮抽 / 每场 2 名选手出场） -->
+        <!-- 恰好 3 人入座时房主可开启双角色变体（仍每人 4 名 / 每场 2 名出场 / 共 2 场） -->
         <label v-if="isHost && canOfferDouble" class="variant-toggle">
           <input v-model="useDoubleVariant" type="checkbox" />
-          3 人双角色变体（每人 8 张手牌 / 每场 2 名选手出场）
+          3 人双角色变体（每人 4 张手牌 / 每场 2 名出场 / 共 2 场）
         </label>
         <el-button
           v-if="isHost"

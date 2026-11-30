@@ -5,7 +5,7 @@ import { ZONE_SEALS } from '@/constants/zoneSeals'
 import { findRuleBook } from '@/constants/rules'
 
 const props = defineProps<{ zone: Zone; games: Game[]; newKeys?: Set<string> }>()
-defineEmits<{ select: [gameKey: string]; rules: [gameKey: string] }>()
+defineEmits<{ select: [gameKey: string]; rules: [gameKey: string]; board: [gameKey: string] }>()
 
 /** 后端 game_definition.create_time 判定出的近期新游戏 */
 function isNew(game: Game): boolean {

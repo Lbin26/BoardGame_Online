@@ -45,6 +45,31 @@ describe('rules page', () => {
     expect(w.find('#catalog').text()).toContain('主骰1/2可把移动基数替换为4')
   })
 
+  it('王权骰铸规则页追加英雄图鉴，展示骰面/技能/指示物', async () => {
+    const w = mountRules('diceThrone')
+    await flushPromises()
+    expect(w.find('#catalog').exists()).toBe(true)
+    expect(w.find('#catalog').text()).toContain('英雄图鉴')
+    expect(w.findAll('#catalog .codex-hero-card').length).toBe(2)
+    expect(w.find('#catalog').text()).toContain('火法')
+    expect(w.find('#catalog').text()).toContain('铁卫')
+    expect(w.find('#catalog').text()).toContain('火焰×3+')
+    expect(w.find('#catalog').text()).toContain('火焰专精')
+    expect(w.findAll('#catalog .codex-die').length).toBe(8)
+  })
+
+  it('茂林源记规则页合并原板块内容：派系日程与图鉴', async () => {
+    const w = mountRules('root')
+    await flushPromises()
+    expect(w.find('#schedule').exists()).toBe(true)
+    expect(w.find('#schedule').text()).toContain('黎明')
+    expect(w.find('#schedule').text()).toContain('白天')
+    expect(w.find('#schedule').text()).toContain('夜晚')
+    expect(w.find('#catalog').text()).toContain('图鉴')
+    expect(w.find('#catalog .root-board-page').exists()).toBe(true)
+    expect(w.text()).not.toContain('进入板块')
+  })
+
   it('未知游戏显示兜底且按钮同为「返回」', async () => {
     const w = mountRules('unknown')
     await flushPromises()

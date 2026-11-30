@@ -2,10 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { runSim, runSweep, validateGame, type RunResponse, type SampleEntry, type SweepResponse } from '@/api/design'
+import {
+  runSim, runSweep, validateGame,
+  type RemixResponse, type RunResponse, type SampleEntry, type SweepResponse,
+} from '@/api/design'
 import { PRESETS } from './presets'
 
-const props = defineProps<{ samples: SampleEntry[] }>()
+const props = defineProps<{ samples: SampleEntry[]; draft?: RemixResponse | null }>()
 
 const presetKey = ref('')
 const gameText = ref('')
@@ -25,6 +28,20 @@ watch(presetKey, (key) => {
   gameText.value = sample?.text ?? ''
   configText.value = preset.configText
 })
+
+/** 标签重组草案送达 → 填充双编辑器并清掉上一次的结果（无状态，仅内存） */
+watch(() => props.draft, (d) => {
+  if (!d) return
+  presetKey.value = ''
+  gameText.value = d.text
+  configText.value = d.configText
+  validateResult.value = null
+  runResult.value = null
+  sweepResult.value = null
+}, { immediate: true })
+
+/** 用户改动 game.yaml 后不再把编辑器内容标为模板草案 */
+const draftOrigin = computed(() => props.draft && gameText.value === props.draft.text ? props.draft : null)
 
 /** 结果标量（number/string/boolean）→ | 指标 | 值 | 表格；复杂值留给 md 的 yaml 块 */
 const runScalars = computed(() => {
@@ -94,6 +111,17 @@ async function doSweep() {
       <span v-if="selectedPreset?.demo" class="demo-warn">演示数据，非样本数值——不构成样本平衡证据</span>
     </div>
 
+    <div v-if="draftOrigin" class="draft-origin">
+      <div class="draft-origin-title">
+        来自「关键词重组」的草案 · 数值模板：{{ draftOrigin.templateLabel }} · {{ draftOrigin.templateName }}（起点，非平衡结论）
+      </div>
+      <div class="draft-origin-meta">
+        <span>命中机制：</span>
+        <el-tag v-for="m in draftOrigin.matched" :key="m.key" size="small">{{ m.name }}</el-tag>
+        <span>模拟配置已就绪，可直接校验或运行</span>
+      </div>
+    </div>
+
     <div class="editors">
       <label class="editor">
         <span class="editor-label">game.yaml（游戏文档）</span>
@@ -160,6 +188,17 @@ async function doSweep() {
   padding: 4px 12px;
   font-size: 13px;
 }
+.draft-origin {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius);
+  background: var(--bg-soft, #f6f7f9);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.draft-origin-title { font-weight: 600; margin-bottom: 6px; }
+.draft-origin-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); }
 .editors {
   display: grid;
   grid-template-columns: 1fr 1fr;

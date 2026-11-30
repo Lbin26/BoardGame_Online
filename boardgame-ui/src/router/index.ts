@@ -50,9 +50,26 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/dice-throne/:roomId',
+      name: 'diceThrone',
+      component: () => import('@/views/diceThrone/index.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/incan-gold/:roomId',
       name: 'incanGold',
       component: () => import('@/views/incanGold/index.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/root',
+      name: 'rootBoard',
+      component: () => import('@/views/root/index.vue'),
+    },
+    {
+      path: '/root/:roomId',
+      name: 'rootGame',
+      component: () => import('@/views/rootGame/index.vue'),
       meta: { requiresAuth: true },
     },
     {

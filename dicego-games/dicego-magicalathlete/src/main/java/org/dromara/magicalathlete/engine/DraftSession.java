@@ -15,6 +15,9 @@ import java.util.Map;
  *
  * <p>纯逻辑、无 IO、无锁；房间负责 synchronized 包裹对本对象的方法调用。
  * 洗牌用 seed 确定性生成，便于复盘与测试。
+ *
+ * <p>每人最多 {@link RaceVariant#racersPerPlayer(int)} 名选手由 {@code pick()} 显式校验，
+ * 不再只依赖选序长度隐式保证。
  */
 public class DraftSession {
 
@@ -112,13 +115,17 @@ public class DraftSession {
     }
 
     /**
-     * 选一名选手。校验顺序 → 校验 key 在牌池 → 落入手牌 → 推进序位。
+     * 选一名选手。校验顺序 → 校验手牌上限 → 校验 key 在牌池 → 落入手牌 → 推进序位。
      * 一批走完自动装载下一批；两批走完置 finished。
      */
     public PickOutcome pick(int seatNo, String racerKey) {
         if (finished) return PickOutcome.reject("DRAFT_FINISHED");
         Integer expected = currentSeatNo();
         if (expected == null || expected != seatNo) return PickOutcome.reject("NOT_YOUR_TURN");
+        // 显式上限：即使选序被改动也不会突破“每人最多 4 名选手”
+        if (hands.getOrDefault(seatNo, List.of()).size() >= variant.racersPerPlayer(playerCount)) {
+            return PickOutcome.reject("HAND_FULL");
+        }
         if (racerKey == null) return PickOutcome.reject("RACER_NOT_IN_POOL");
 
         Racer picked = null;

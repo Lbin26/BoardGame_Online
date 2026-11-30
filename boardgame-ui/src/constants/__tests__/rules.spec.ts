@@ -3,7 +3,7 @@ import { findRuleBook } from '@/constants/rules'
 
 describe('rule books', () => {
   it('has a rule book for both playable games with non-empty sections', () => {
-    for (const key of ['splendor', 'xiangqi']) {
+    for (const key of ['splendor', 'xiangqi', 'diceThrone']) {
       const book = findRuleBook(key)
       expect(book, `missing rule book for ${key}`).toBeDefined()
       expect(book!.gameKey).toBe(key)
@@ -14,6 +14,24 @@ describe('rule books', () => {
         expect((section.paragraphs?.length ?? 0) + (section.bullets?.length ?? 0)).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('root book covers victory, factions, turn phases and dominance', () => {
+    const book = findRuleBook('root')
+    expect(book).toBeDefined()
+    expect(book!.gameKey).toBe('root')
+    const text = JSON.stringify(book)
+    expect(text).toContain('30 点声望')
+    expect(text).toContain('支配卡')
+    expect(text).toContain('猫侯爵')
+    expect(text).toContain('黎明')
+    expect(book!.sections.length).toBeGreaterThanOrEqual(5)
+    expect(text).toContain('开局布置')
+    expect(text).toContain('冬季地图')
+    expect(text).toContain('制作件')
+    expect(text).toContain('2025-10-08')
+    expect(text).toContain('顺时针方向上离当前玩家最近的并列者获胜')
+    expect(text).toContain('影响力值')
   })
 
   it('splendor book covers setup, four actions, nobles and endgame', () => {

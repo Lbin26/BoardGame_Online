@@ -2,14 +2,22 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { getMechanisms, getSamples, type MechanismDetail, type SampleEntry } from '@/api/design'
+import { getMechanisms, getSamples, type MechanismDetail, type RemixResponse, type SampleEntry } from '@/api/design'
 import SamplesPanel from './SamplesPanel.vue'
 import MechanismsPanel from './MechanismsPanel.vue'
 import WorkbenchPanel from './WorkbenchPanel.vue'
+import RemixPanel from './RemixPanel.vue'
 
 const samples = ref<SampleEntry[]>([])
 const mechanisms = ref<MechanismDetail[]>([])
 const tab = ref('samples')
+/** 重组 → 工作台的共享草案（无状态：仅内存传递，刷新即走） */
+const draft = ref<RemixResponse | null>(null)
+
+function onSendToWorkbench(d: RemixResponse) {
+  draft.value = { ...d }
+  tab.value = 'workbench'
+}
 
 onMounted(async () => {
   try {
@@ -26,9 +34,12 @@ onMounted(async () => {
   <div class="design-page">
     <header class="design-head">
       <h1>桌游设计助手</h1>
-      <p class="notice">样本 · 机制 · 数值模拟工作台。对话式设计请在 Claude Code 使用 /design-boardgame</p>
+      <p class="notice">关键词重组 · 样本 · 机制 · 数值模拟工作台。对话式设计请在 Claude Code 使用 /design-boardgame</p>
     </header>
     <el-tabs v-model="tab">
+      <el-tab-pane label="关键词重组" name="remix">
+        <RemixPanel @send-to-workbench="onSendToWorkbench" />
+      </el-tab-pane>
       <el-tab-pane label="样本库" name="samples">
         <SamplesPanel :samples="samples" />
       </el-tab-pane>
@@ -36,7 +47,7 @@ onMounted(async () => {
         <MechanismsPanel :mechanisms="mechanisms" />
       </el-tab-pane>
       <el-tab-pane label="模拟工作台" name="workbench">
-        <WorkbenchPanel :samples="samples" />
+        <WorkbenchPanel :samples="samples" :draft="draft" />
       </el-tab-pane>
     </el-tabs>
   </div>

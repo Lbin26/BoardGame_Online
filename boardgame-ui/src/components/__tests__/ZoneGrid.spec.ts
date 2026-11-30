@@ -19,7 +19,7 @@ describe('ZoneGrid', () => {
       '1款', // 卡牌构筑：璀璨宝石
       '2款', // 叙事/身份：王权骰铸 + 阿瓦隆
       '3款', // 抽象/双人：象棋 + 围棋 + 五子棋
-      '1款', // 策略/重策：伯明翰
+      '2款', // 策略/重策：伯明翰 + 茂林源记
     ])
   })
   it('emits select with the zone key on row click', async () => {

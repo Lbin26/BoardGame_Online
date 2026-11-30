@@ -2,6 +2,24 @@
 
 所有命令在 `tools/boardgame-design/` 目录内执行（`npm run sim -- <子命令> ...`）。
 
+## remix — 关键词拼装草案（探索级，非证据）
+
+```bash
+npm run sim -- remix 背叛 竞速 有限信息 --key betrayRace --out draft/game.yaml
+```
+
+按 `data/mechanisms.yaml` 的 `experiences` 体验词检索，取前 3 个命中机制，按机制顺序
+从 `data/number-templates.yaml` 选第一套数值模板（race / hidden-info / engine / conflict /
+coop / luck / generic），拼出 `game.yaml` 草案。写文件时自动在**同级** `sims/` 生成
+`economy-static.yaml` 与 `economy-greedy.yaml` 两份配置（`sims/` 与 game.yaml 同目录，
+不是其子目录）。
+
+模板只保证三件事：zod 形状合法、机制 key 在词汇表、经济有得分路径（greedy 20 回合
+totalVp>0 且不 stall）。**不保证平衡**——数值是起点，回合描述仍是占位，必须人工迭代；
+平衡论断一律引用后续模拟报告。改模板数值直接编辑 `data/number-templates.yaml`，
+注意两条硬约束：每种有产出的资源要有 sink；每个 action 要净消耗某个 cost 资源。
+未指定 `--out` 则只把草案打印到 stdout，不生成模拟配置。
+
 ## validate — 校验游戏/样本文档
 
 ```bash

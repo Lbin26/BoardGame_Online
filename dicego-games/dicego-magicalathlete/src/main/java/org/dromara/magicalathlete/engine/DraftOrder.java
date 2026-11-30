@@ -4,81 +4,64 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 轮抽选序（D7）。两种口径来自 game.yaml.variants 与 rules.md：
+ * 蛇形选序。规则：每名玩家<b>最多 4 名选手</b>，选序长度由玩家数推导，不再按人数写死特例。
  *
  * <ul>
- *   <li>普通 3–6 人：两批，每批展 2n 张，蛇形序 [1,2,…,n,n,…,2,1]，每人每批 2 张、共 4 张；</li>
- *   <li>2 人局：两批各 8 张，选序 A B B A A B B A / B A A B B A A B，每人共 8 张。</li>
- *   <li>3 人双角色局（M5）：四批各 6 张，ABCCBA / BCAACB / CABBAC / ABCCBA，每人共 8 张。</li>
+ *   <li>两批，每批展示 {@code 2n} 张（n = 玩家数）；</li>
+ *   <li>每批选序 {@code [1,2,…,n,n,…,2,1]}，每个座位每批恰好 2 手；</li>
+ *   <li>两批合计 {@code 4n} 手，每人恰好 4 张；</li>
+ *   <li>3 人双角色变体仍沿用同一选序，只是每场派出 2 名（总场次相应缩短）。</li>
  * </ul>
  *
- * <p>输入是"座位序号 1..n"，输出是每一次选牌由哪个座位执行。纯逻辑，无随机、无 IO。
+ * <p>输入是座位序号 1..n，输出是每一次选牌由哪个座位执行。纯逻辑，无随机、无 IO。
  */
 public final class DraftOrder {
 
-    /** M5 3 人双角色四批选序（座位 A=1 / B=2 / C=3） */
-    private static final int[][] THREE_DOUBLE = {
-        {1, 2, 3, 3, 2, 1}, // batch 0: ABCCBA
-        {2, 3, 1, 1, 3, 2}, // batch 1: BCAACB
-        {3, 1, 2, 2, 1, 3}, // batch 2: CABBAC
-        {1, 2, 3, 3, 2, 1}, // batch 3: ABCCBA
-    };
+    /** 每名玩家的选手上限；选序、牌池、批次全部由此推导 */
+    public static final int MAX_RACERS_PER_PLAYER = 4;
+
+    private static final int MIN_PLAYERS = 2;
+    private static final int MAX_PLAYERS = 6;
 
     private DraftOrder() {
     }
 
-    /** M5：3 人双角色局第 batch 批的选序（每批 6 手，四批共 24 手 = 3 人 × 8 张） */
-    public static List<Integer> threeDoubleSnake(int batch) {
-        if (batch < 0 || batch >= THREE_DOUBLE.length) {
-            throw new IllegalArgumentException("3 人双角色轮抽批次必须 0-3: " + batch);
-        }
-        List<Integer> order = new ArrayList<>(6);
-        for (int seat : THREE_DOUBLE[batch]) order.add(seat);
-        return order;
-    }
-
-    /** M5：3 人双角色局总批次 */
-    public static int threeDoubleBatchCount() {
-        return THREE_DOUBLE.length;
-    }
-
     /**
-     * 生成指定批次的选序（座位号列表，1-based）。
+     * 生成指定批次的选序（座位号列表，1-based）。两批选序相同，均为一个完整来回。
      *
      * @param playerCount 玩家数 2–6
-     * @param batch       批次：普通模式 0/1；2 人局 0/1
+     * @param batch       批次 0..{@link #batchCount()}-1
      */
     public static List<Integer> snake(int playerCount, int batch) {
-        if (playerCount < 2 || playerCount > 6) {
+        if (playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
             throw new IllegalArgumentException("轮抽人数必须 2-6: " + playerCount);
         }
-        List<Integer> order = new ArrayList<>();
-        if (playerCount == 2) {
-            // 2 人局：每人 8 张，两批各 8 手，ABBAABBA / BAABBAAB
-            int a = (batch % 2 == 0) ? 1 : 2;
-            int b = (batch % 2 == 0) ? 2 : 1;
-            order.add(a); order.add(b); order.add(b); order.add(a);
-            order.add(a); order.add(b); order.add(b); order.add(a);
-            return order;
+        if (batch < 0 || batch >= batchCount()) {
+            throw new IllegalArgumentException("轮抽批次必须 0-" + (batchCount() - 1) + ": " + batch);
         }
-        // 普通模式：每批每人 2 张，蛇形 [1..n, n..1]
+        List<Integer> order = new ArrayList<>(poolSize(playerCount));
         for (int i = 1; i <= playerCount; i++) order.add(i);
         for (int i = playerCount; i >= 1; i--) order.add(i);
         return order;
     }
 
-    /** 每批展示的牌数：普通 2n；2 人局 8 */
+    /** 每批展示的牌数：玩家数 ×2 */
     public static int poolSize(int playerCount) {
-        return playerCount == 2 ? 8 : 2 * playerCount;
+        return 2 * playerCount;
     }
 
-    /** 轮抽结束每人手牌数：普通 4；2 人局 8 */
+    /** 轮抽结束每人手牌数：恒为 4 */
     public static int racersPerPlayer(int playerCount) {
-        return playerCount == 2 ? 8 : 4;
+        return MAX_RACERS_PER_PLAYER;
     }
 
-    /** 轮抽总批次，恒为 2 */
+    /** 轮抽总批次：每人 4 张、每批每人 2 张 → 2 批 */
     public static int batchCount() {
-        return 2;
+        return MAX_RACERS_PER_PLAYER / 2;
+    }
+
+    /** 整局轮抽总手数：玩家数 × 4 */
+    public static int totalPicks(int playerCount) {
+        return playerCount * MAX_RACERS_PER_PLAYER;
     }
 }

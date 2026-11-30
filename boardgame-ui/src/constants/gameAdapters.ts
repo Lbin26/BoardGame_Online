@@ -9,6 +9,8 @@ import * as splendorApi from '@/api/splendor'
 import * as halliGalliApi from '@/api/halliGalli'
 import * as magicalAthleteApi from '@/api/magicalAthlete'
 import * as incanGoldApi from '@/api/incanGold'
+import * as rootApi from '@/api/root'
+import * as diceThroneApi from '@/api/diceThrone'
 import type { LastRoomGame } from '@/composables/useLastRoom'
 
 /** 归一化房间摘要：不同游戏的房间 VO 形状不同，统一到这里 */
@@ -206,6 +208,40 @@ const magicalAthleteAdapter: GameAdapter = {
   },
 }
 
+const diceThroneAdapter: GameAdapter = {
+  key: 'diceThrone',
+  gameCode: 'dice_throne',
+  label: '王权骰铸 Dice Throne',
+  route: (roomId) => `/dice-throne/${roomId}`,
+  minPlayers: 2,
+  maxPlayers: 4,
+  capacities: [2, 3, 4],
+  defaultCapacity: 2,
+  async listRooms() {
+    return diceThroneApi.listRooms()
+  },
+  async probeRoom(roomId, playerName) {
+    const data = await diceThroneApi.getRoom(roomId, playerName)
+    if (!data.success || !data.room) return { success: false, error: data.error }
+    const room = data.room
+    return {
+      success: true,
+      status: room.status,
+      hostName: room.hostName,
+      maxPlayers: room.maxPlayers,
+      seatedCount: room.seats?.filter((seat) => !!seat.name).length ?? 0,
+    }
+  },
+  async createRoom(playerName, capacity) {
+    const data = await diceThroneApi.createRoom(playerName, capacity)
+    return {
+      success: data.success && !!data.room,
+      roomId: data.room?.roomId,
+      error: data.error,
+    }
+  },
+}
+
 const incanGoldAdapter: GameAdapter = {
   key: 'incanGold',
   gameCode: 'incan_gold',
@@ -240,12 +276,48 @@ const incanGoldAdapter: GameAdapter = {
   },
 }
 
+const rootAdapter: GameAdapter = {
+  key: 'root',
+  gameCode: 'root',
+  label: '茂林源记 Root',
+  route: (roomId) => `/root/${roomId}`,
+  minPlayers: 2,
+  maxPlayers: 4,
+  capacities: [2, 3, 4],
+  defaultCapacity: 4,
+  async listRooms() {
+    return rootApi.listRooms()
+  },
+  async probeRoom(roomId, playerName) {
+    const data = await rootApi.getRoom(roomId, playerName)
+    if (!data.success || !data.room) return { success: false, error: data.error }
+    const room = data.room
+    return {
+      success: true,
+      status: room.status,
+      hostName: room.hostName,
+      maxPlayers: room.maxPlayers,
+      seatedCount: room.seats?.filter((seat) => !!seat.name).length ?? 0,
+    }
+  },
+  async createRoom(playerName, capacity) {
+    const data = await rootApi.createRoom(playerName, capacity)
+    return {
+      success: data.success && !!data.room,
+      roomId: data.room?.roomId,
+      error: data.error,
+    }
+  },
+}
+
 export const GAME_ADAPTERS: Record<LastRoomGame, GameAdapter> = {
   xiangqi: xiangqiAdapter,
   splendor: splendorAdapter,
   halliGalli: halliGalliAdapter,
   magicalAthlete: magicalAthleteAdapter,
+  diceThrone: diceThroneAdapter,
   incanGold: incanGoldAdapter,
+  root: rootAdapter,
 }
 
 /** 可在线对战的游戏（大厅房间层按此顺序探测房间号归属） */
@@ -254,7 +326,9 @@ export const PLAYABLE_ADAPTERS: GameAdapter[] = [
   splendorAdapter,
   halliGalliAdapter,
   magicalAthleteAdapter,
+  diceThroneAdapter,
   incanGoldAdapter,
+  rootAdapter,
 ]
 
 export function adapterOf(key: unknown): GameAdapter | undefined {

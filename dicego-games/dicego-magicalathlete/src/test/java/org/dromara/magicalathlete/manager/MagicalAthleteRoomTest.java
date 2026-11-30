@@ -116,6 +116,25 @@ class MagicalAthleteRoomTest {
     }
 
     @Test
+    void twoPlayerRoomDraftsFourEachAndPublishesDraftParams() {
+        MagicalAthleteRoom room = room2();
+        int picks = 0;
+        while (room.getPhase() == MagicalAthleteRoom.Phase.DRAFT) {
+            MagicalAthleteSnapshotVO snap = room.snapshot();
+            Integer seat = snap.currentSeatNo();
+            assertNotNull(seat);
+            assertEquals(MagicalAthleteRoom.PickResult.SUCCESS,
+                room.pickRacer(seat == 1 ? "p1" : "p2", snap.pool().get(0)));
+            picks++;
+        }
+        assertEquals(8, picks, "2 人局共 4×2=8 手");
+        assertEquals(2, room.snapshot().totalBatches());
+        assertEquals(4, room.snapshot().racersPerPlayer());
+        assertEquals(4, room.snapshot("p1").hands().get(1).size());
+        assertEquals(4, room.snapshot("p2").hands().get(2).size());
+    }
+
+    @Test
     void musterHidesOpponentChoiceAndRevealsAtRace() {
         MagicalAthleteRoom room = room2();
         finishDraft(room);

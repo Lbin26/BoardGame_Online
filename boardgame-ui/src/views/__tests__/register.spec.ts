@@ -162,7 +162,7 @@ describe('submit flow', () => {
       uuid: 'u1',
     })
     expect(successSpy).toHaveBeenCalledWith('注册成功，请登录')
-    expect(mocks.push).toHaveBeenCalledWith('/login')
+    expect(mocks.push).toHaveBeenCalledWith({ path: '/login', query: { username: 'dave' } })
     successSpy.mockRestore()
   })
 

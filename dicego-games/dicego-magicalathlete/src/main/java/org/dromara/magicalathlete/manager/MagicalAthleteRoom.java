@@ -62,7 +62,9 @@ public class MagicalAthleteRoom extends GameRoom {
 
     public enum StartResult { SUCCESS, NOT_HOST, NOT_WAITING, NOT_ENOUGH_PLAYERS }
 
-    public enum PickResult { SUCCESS, NOT_IN_GAME, PHASE_MISMATCH, NOT_YOUR_TURN, RACER_NOT_IN_POOL, DRAFT_FINISHED }
+    public enum PickResult {
+        SUCCESS, NOT_IN_GAME, PHASE_MISMATCH, NOT_YOUR_TURN, RACER_NOT_IN_POOL, DRAFT_FINISHED, HAND_FULL
+    }
 
     public enum ReadyResult {
         SUCCESS, NOT_IN_GAME, PHASE_MISMATCH, RACER_NOT_IN_HAND, ALREADY_READY, RACER_USED
@@ -112,7 +114,7 @@ public class MagicalAthleteRoom extends GameRoom {
     @Getter
     private volatile Phase phase = Phase.WAITING;
 
-    /** M5：人数变体。默认普通局；3 人局可通过 START_GAME 显式开启 THREE_DOUBLE */
+    /** 人数变体：默认普通局；3 人局可显式开启双角色（每人最多 4 名，总场次 2） */
     @Getter
     private volatile RaceVariant variant = RaceVariant.NORMAL;
 
@@ -198,8 +200,8 @@ public class MagicalAthleteRoom extends GameRoom {
     }
 
     /**
-     * M5：可显式指定变体。{@code variantRaw = "THREE_DOUBLE"} 且恰好 3 人时启用 3 人双角色局；
-     * 其余取值一律按人数走默认变体，保证 M1–M4 行为零回归。
+     * 可显式指定变体。{@code variantRaw = "THREE_DOUBLE"} 且恰好 3 人时启用双角色局；
+     * 其余取值按人数走默认变体。所有变体的轮抽都遵守每人最多 4 名选手。
      */
     public synchronized StartResult startGame(String playerName, String variantRaw) {
         if (getHostName() == null || !getHostName().equals(playerName)) return StartResult.NOT_HOST;
@@ -247,6 +249,7 @@ public class MagicalAthleteRoom extends GameRoom {
             return switch (outcome.reason()) {
                 case "NOT_YOUR_TURN" -> PickResult.NOT_YOUR_TURN;
                 case "DRAFT_FINISHED" -> PickResult.DRAFT_FINISHED;
+                case "HAND_FULL" -> PickResult.HAND_FULL;
                 default -> PickResult.RACER_NOT_IN_POOL;
             };
         }
@@ -381,7 +384,7 @@ public class MagicalAthleteRoom extends GameRoom {
         this.pendingIntent = TurnIntent.NONE;
         resetDeadline(TURN_TIMEOUT_MS);
         log.info("房间 {} 第 {}/{} 场比赛开始（{}）赛前能力链={}",
-            getRoomId(), raceNo, TOTAL_RACES, race.side().label(), preChain);
+            getRoomId(), raceNo, variant.totalRaces(), race.side().label(), preChain);
     }
 
     /**
@@ -570,7 +573,7 @@ public class MagicalAthleteRoom extends GameRoom {
             .map(s -> new RaceSession.Standing(variant.seatOfLane(s.seatNo()), s.name(),
                 s.racerKey(), s.position(), s.finishRank(), s.bronze()))
             .toList();
-        boolean gameOver = raceNo >= TOTAL_RACES;
+        boolean gameOver = raceNo >= variant.totalRaces();
         Settlement result = new Settlement(raceNo, goldSeat, silverSeat,
             award.goldValue(), award.silverValue(), gameOver, standings);
         if (gameOver) {
@@ -747,7 +750,8 @@ public class MagicalAthleteRoom extends GameRoom {
             ready, activePublic, myKey, racerVOs,
             lastDice, diceSeatNo, lastEffects, goldSeat, silverSeat, scores, rankings, myOptions,
             variant.name(), variant.racersPerSeat(), currentLane,
-            laneToSeatMap, activeByLane, myKeys, musterProgress, List.copyOf(usedRacers));
+            laneToSeatMap, activeByLane, myKeys, musterProgress, List.copyOf(usedRacers),
+            variant.batchCount(), variant.racersPerPlayer(seats.size()));
     }
 
     private MagicalAthleteSnapshotVO emptySnapshot(List<MagicalAthleteSnapshotVO.PlayerVO> players) {
@@ -756,7 +760,8 @@ public class MagicalAthleteRoom extends GameRoom {
             List.of(), Map.of(), null, List.of(), null, null, List.of(),
             null, null, Map.of(), List.of(), List.of(),
             variant.name(), variant.racersPerSeat(), null,
-            Map.of(), Map.of(), List.of(), Map.of(), List.copyOf(usedRacers));
+            Map.of(), Map.of(), List.of(), Map.of(), List.copyOf(usedRacers),
+            variant.batchCount(), variant.racersPerPlayer(seats.size()));
     }
 
     public String nameOfSeat(int seatNo) {

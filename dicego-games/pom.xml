@@ -22,6 +22,8 @@
         <module>dicego-halligalli</module>
         <module>dicego-magicalathlete</module>
         <module>dicego-incangold</module>
+        <module>dicego-root</module>
+        <module>dicego-throne</module>
     </modules>
 
 </project>

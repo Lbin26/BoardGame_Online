@@ -10,7 +10,7 @@ import type { GameDefinition } from '@/api/game'
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   back: vi.fn(),
-  route: { query: {} as Record<string, string> },
+  route: { query: {} as Record<string, string>, fullPath: '/lobby' },
   store: {
     isLogin: true,
     userInfo: { userName: 'alice' } as { userName: string } | null,
@@ -44,6 +44,20 @@ const mocks = vi.hoisted(() => ({
     getRoom: vi.fn(),
   },
   incanGold: {
+    listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
+    createRoom: vi.fn(),
+    takeSeat: vi.fn(),
+    standUp: vi.fn(),
+    getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
+  },
+  root: {
+    listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
+    createRoom: vi.fn(),
+    takeSeat: vi.fn(),
+    standUp: vi.fn(),
+    getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
+  },
+  throne: {
     listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
     createRoom: vi.fn(),
     takeSeat: vi.fn(),
@@ -89,6 +103,8 @@ vi.mock('@/api/splendor', () => mocks.splendor)
 vi.mock('@/api/halliGalli', () => mocks.hg)
 vi.mock('@/api/magicalAthlete', () => mocks.ma)
 vi.mock('@/api/incanGold', () => mocks.incanGold)
+vi.mock('@/api/root', () => mocks.root)
+vi.mock('@/api/diceThrone', () => mocks.throne)
 vi.mock('@/api/online', () => mocks.online)
 vi.mock('@/composables/useSystemNotices', () => ({
   useSystemNotices: () => ({ ...mocks.notice, notices: ref(mocks.notice.notices) }),
@@ -298,9 +314,32 @@ describe('lobby logout', () => {
   })
 })
 
+describe('lobby guest state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.store.isLogin = false
+    mocks.store.userInfo = null
+    mocks.store.fetchProfile.mockResolvedValue(undefined)
+    mocks.api.listRooms.mockResolvedValue(emptyList)
+  })
+
+  it('shows 未登录 and a 去登录 entry in the top bar', async () => {
+    const wrapper = mountLobby()
+    await flushPromises()
+    expect(wrapper.find('.lobby-top').text()).toContain('未登录')
+    expect(buttonByText(wrapper, '退出登录')).toBeUndefined()
+
+    const login = buttonByText(wrapper, '去登录')!
+    expect(login).toBeDefined()
+    await login.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ path: '/login', query: { redirect: '/lobby' } })
+  })
+})
+
 describe('lobby levels', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.store.isLogin = true
     mocks.store.userInfo = { userName: 'alice' }
     mocks.store.fetchProfile.mockResolvedValue(undefined)
     mocks.api.listRooms.mockResolvedValue(emptyList)
@@ -334,6 +373,21 @@ describe('lobby levels', () => {
     expect(w.findAll('.game-entry')).toHaveLength(2)
     expect(w.text()).toContain('库里象棋')
     expect(w.text()).not.toContain('五子棋')
+  })
+
+  it('keeps games with a dedicated board even if game_definition omits them', async () => {
+    // 后端只返回重策区的伯明翰，缺 root；静态目录里有独立板块的 root 应保留
+    const definitions: GameDefinition[] = [
+      { gameCode: 'brass', gameName: '伯明翰', zoneCode: 'strategy', playable: false,
+        description: '敬请期待', createTime: '2026-11-01 00:00:00' },
+    ]
+    mocks.game.getGameDefinitions.mockResolvedValueOnce({ success: true, games: definitions })
+    const w = mountLobby({ zone: 'strategy' })
+    await flushPromises()
+    expect(w.text()).toContain('伯明翰')
+    expect(w.text()).toContain('茂林源记')
+    expect(w.text()).toContain('📖 规则')
+    expect(w.text()).not.toContain('进入板块')
   })
 
   it('zone+game query shows the three room cards', async () => {

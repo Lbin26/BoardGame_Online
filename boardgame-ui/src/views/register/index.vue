@@ -88,7 +88,8 @@ async function handleSubmit(): Promise<void> {
   try {
     await register(body)
     ElMessage.success('注册成功，请登录')
-    router.push('/login')
+    // 把刚注册的账号带到登录页，用户只需再输密码
+    router.push({ path: '/login', query: { username: form.username } })
   } catch (error) {
     ElMessage.error((error as Error).message || '注册失败')
     // 验证码一次性：失败后必须换新，否则重试必报"验证码已失效"

@@ -19,16 +19,18 @@ describe('catalog games', () => {
   it('places games per the refreshed 6-zone table', () => {
     const by = (k: string) => GAMES.find((g) => g.key === k)!
     expect(by('splendor')).toMatchObject({ zone: 'card', playable: true, mechanisms: ['引擎构建', '成套收集'] })
-    expect(by('diceThrone')).toMatchObject({ zone: 'narrative', playable: false, mechanisms: ['骰子驱动', '角色能力（不对称）', '卡牌辅助'] })
+    expect(by('diceThrone')).toMatchObject({ zone: 'narrative', playable: true, players: 4, mechanisms: ['骰子驱动', '角色能力（不对称）', '卡牌辅助'] })
     expect(by('avalon')).toMatchObject({ zone: 'narrative', playable: false, mechanisms: ['隐藏身份', '推理/演绎', '投票'] })
     expect(by('brass')).toMatchObject({ zone: 'strategy', playable: false, mechanisms: ['网络构建', '经济/资源管理', '手牌管理（轻卡驱）'] })
+    expect(by('root')).toMatchObject({ zone: 'strategy', playable: true, players: 4 })
+    expect(by('root').mechanisms).toContain('不对称派系')
     expect(by('xiangqi')).toMatchObject({ zone: 'abstract', playable: true })
     expect(by('go').playable).toBe(false)
     expect(by('gomoku').playable).toBe(false)
     expect(gamesInZone('abstract').map((g) => g.key)).toEqual(['xiangqi', 'go', 'gomoku'])
     expect(gamesInZone('card').map((g) => g.key)).toEqual(['splendor'])
     expect(gamesInZone('party').map((g) => g.key)).toEqual(['halliGalli', 'magicalAthlete', 'incanGold'])
-    expect(gamesInZone('strategy').map((g) => g.key)).toEqual(['brass'])
+    expect(gamesInZone('strategy').map((g) => g.key)).toEqual(['brass', 'root'])
     expect(gamesInZone('family')).toEqual([])
     expect(by('halliGalli')).toMatchObject({ zone: 'party', playable: true, players: 6 })
     expect(by('magicalAthlete')).toMatchObject({ zone: 'party', playable: true, players: 6 })
@@ -42,6 +44,7 @@ describe('resolveLevel', () => {
     [{ zone: 'abstract' }, 1],
     [{ zone: 'abstract', game: 'xiangqi' }, 2],
     [{ zone: 'card', game: 'splendor' }, 2],  // Splendor 已可玩 → level 2
+    [{ zone: 'narrative', game: 'diceThrone' }, 2], // 王权骰铸已接入在线对战
     [{ zone: 'abstract', game: 'go' }, 1],          // 已知但不可玩 → level 1
     [{ zone: 'card', game: 'xiangqi' }, 1],         // 错配 → level 1
     [{ zone: 'nope', game: 'xiangqi' }, 0],

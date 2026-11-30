@@ -43,15 +43,26 @@ describe('GameList', () => {
     expect(cards).toHaveLength(GAMES.length)
 
     const posters = cards.filter((c) => c.classes().includes('has-poster'))
-    expect(posters).toHaveLength(7)
+    expect(posters).toHaveLength(8)
     const urls = posters.map((c) => c.attributes('style') ?? '')
-    for (const key of ['magicalAthlete', 'incanGold', 'splendor', 'diceThrone', 'halliGalli', 'avalon', 'brass']) {
+    for (const key of ['magicalAthlete', 'incanGold', 'splendor', 'diceThrone', 'halliGalli', 'avalon', 'brass', 'root']) {
       expect(urls.some((u) => u.includes(`/posters/${key}.webp`))).toBe(true)
     }
     // 象棋等没有海报的游戏不铺背景
     expect(cards[0].classes()).not.toContain('has-poster')
     expect(cards[0].attributes('style')).not.toContain('--poster')
   })
+  it('板块入口已并入规则页：大厅只保留规则链接，不再显示进入板块', async () => {
+    const w = mount(GameList, { props: { zone: findZone('strategy')!, games: gamesInZone('strategy') } })
+    expect(w.findAll('.board-link')).toHaveLength(0)
+    expect(w.text()).not.toContain('进入板块')
+    const links = w.findAll('.rules-link')
+    expect(links.length).toBeGreaterThan(0)
+    await links[0].trigger('click')
+    expect(w.emitted('rules')).toBeDefined()
+    expect(w.emitted('select')).toBeUndefined()
+  })
+
   it('shows NEW badge only for games in newKeys', () => {
     const w = mount(GameList, {
       props: {

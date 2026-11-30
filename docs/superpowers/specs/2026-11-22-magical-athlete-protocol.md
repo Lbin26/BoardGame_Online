@@ -245,15 +245,15 @@ RACE（20s/回合，服务端掷骰）
 ### 11.3 M5c 3 人双角色变体（lane / 参赛号架构）
 
 - **开关**：`START_GAME{variant:"THREE_DOUBLE"}`，仅恰好 3 人入座时生效（`RaceVariant.of()` 兜底），否则按人数默认 `NORMAL` / `TWO_PLAYER`。
-- **轮抽**：`DraftOrder.threeDoubleSnake()` 四批 `ABCCBA / BCAACB / CABBAC / ABCCBA`，每批每座位 2 张，共 24 手、每人 8 张；`DraftSession` 按 `RaceVariant.poolSize()/pickOrder()/batchCount()` 参数化，普通局仍两批、零回归。
+- **轮抽**：所有变体统一遵守“每人最多 4 名选手”。`DraftOrder.snake()` 两批 `[1..n, n..1]`，每批 `2n` 手，合计 `4n` 手、每人 4 张；原来的四批 24 手 / 每人 8 张已作废。`DraftSession.pick()` 增加 `HAND_FULL` 显式闸门，拒绝码映射到 `ACTION_REJECT`。双角色局每场派 2 名，因此总场次由 4 场调整为 2 场（`RaceVariant.totalRaces()`）。
 - **核心：lane 展开**。`RaceSession` 用 `Map<Integer,Racer>` + `putIfAbsent` 明确禁止同一座位两名选手，因此**不改引擎**：房间把 3 个真实座位展开为 6 个内部参赛号 lane，`lane = (seat-1)*2 + slot + 1`。`RaceSession` / 28 个 handler / `AbilityContext` / `EffectPipeline` 完全不改，它们看到的 `seatNo` 就是 lane；普通局 `lane == seat`。
 - **暗选**：每人按提交顺序锁定 2 名（`musterKeys: seat → List<key>`），`bindMusterKeys()` 按 slot 绑到 lane；`autoReady()` 补满 2 名。MUSTER 快照仍隐藏他人 key，只新增 `musterProgress: seat → 已选数`。
 - **对外协议保持真实座位语义**：`currentSeatNo` / `diceSeatNo` / `RollOutcome.seatNo` / `goldSeat` / `silverSeat` / `scores` / `rankings` 全部由 `variant.seatOfLane()` + `mergeLanes()` 归并回 3 个真实座位；`RacerStateVO` 新增 `ownerSeatNo` 承载 lane→seat 映射。前端"轮到我"判断与名字播报因此零改动。
-- **快照新增字段**（普通局下发默认值，兼容 M1–M4 老用例）：`variant` / `racersPerSeat` / `currentLane` / `laneToSeat` / `activeRacerKeysByLane` / `myActiveRacerKeys` / `musterProgress`；`RACE_START` 补发 `variant` / `racersPerSeat` / `activeRacerKeysByLane` / `laneToSeat`。`activeRacerKeys` 兼容保留"真实座位 → 该座位第一名选手"。
+- **快照新增字段**（普通局下发默认值，兼容 M1–M4 老用例）：`variant` / `racersPerSeat` / `currentLane` / `laneToSeat` / `activeRacerKeysByLane` / `myActiveRacerKeys` / `musterProgress` / `totalBatches` / `racersPerPlayer`；`RACE_START` 补发 `variant` / `racersPerSeat` / `activeRacerKeysByLane` / `laneToSeat`。`activeRacerKeys` 兼容保留"真实座位 → 该座位第一名选手"。
 - **`USE_OPTIONAL.targetSeat` 的 lane 语义**：房间按 `race.racers()` 的 `seatNo()` 校验目标，双角色局即 lane（1..6）。前端在双角色局把 `TARGET_SEAT` 从数字输入改为"指定目标选手"下拉（选项取自赛道棋子 `seatNo` + 玩家名/选手名），普通局保持数字输入（lane==seat，零回归）。mastermind 的预测冠军同理按 lane 提交。
 
 ### 11.4 前端适配与验证
 
-- `index.vue`：等待页恰好 3 人时房主可见变体开关；轮抽标题 `/{{totalBatches}}` 动态显示 2/4 批；MUSTER 用 `myActiveKeys` / `musterDone` / `musterHint` / `musterProgressMap` 支持累计选 2 名并展示固定出场顺序；RACE 棋子按 `ownerSeatNo ?? seatNo` 高亮；新增当前出场选手提示与 lane 目标下拉。
+- `index.vue`：等待页恰好 3 人时房主可见变体开关；轮抽标题 `/{{totalBatches}}` 读服务端下发字段（所有变体均为 2 批，不再按变体硬编码 2/4）；MUSTER 用 `myActiveKeys` / `musterDone` / `musterHint` / `musterProgressMap` 支持累计选 2 名并展示固定出场顺序；RACE 棋子按 `ownerSeatNo ?? seatNo` 高亮；新增当前出场选手提示与 lane 目标下拉。
 - 座位号比较继续 `Number()` 归一化（防服务端字符串 `"2"` 导致"轮到我了却点不动"）。
 - **验证**：后端 `Tests run: 120, Failures: 0, Errors: 0, Skipped: 0`、`dicego-games` 五模块 `BUILD SUCCESS`；前端 `vue-tsc --noEmit` 通过、Vitest 35 文件 259 用例全绿（新增 5 个 M5 组件用例）、`vite build` 成功。

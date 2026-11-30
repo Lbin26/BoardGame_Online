@@ -25,8 +25,11 @@ import java.util.Map;
  * MessageService 向全体在线用户广播，并落入 sys_message 供消息中心（/resource/message/box）读取。
  * 版本号来自 Maven 资源过滤注入的 {@code project.version}，与 pom.xml 的 revision 保持一致。
  *
- * <p>去重策略：以固定标题 + 版本号在 sys_message 中精确匹配，命中即跳过，
+ * <p>去重策略：以「来源=version + 版本标题」在 sys_message 中精确匹配，命中即跳过，
  * 保证同一版本重启多少次都只通知一次；新版本号则自动发一条。
+ * <p>注意：RuoYi 的 SysMessageServiceImpl.buildMessage() 会把 title 列按消息分类
+ * 硬编码成「通知公告消息」，真正的版本标题放在 message 列（PushPayloadDTO 的 message
+ * 参数），因此去重必须查 message 而不是 title，否则每次启动都会重复广播。
  */
 @Slf4j
 @Component
@@ -54,7 +57,7 @@ public class VersionNoticeRunner implements ApplicationRunner {
         try {
             Long exists = messageMapper.selectCount(new LambdaQueryWrapper<SysMessage>()
                 .eq(SysMessage::getSource, SOURCE)
-                .eq(SysMessage::getTitle, title));
+                .eq(SysMessage::getMessage, title));
             if (exists != null && exists > 0) {
                 log.info("版本更新通知跳过：v{} 已通知过", version);
                 return;

@@ -1,0 +1,182 @@
+# 机制 → 数值模板。LLM/拼装器按命中机制选一套骨架，不是平衡结论。
+# 硬约束（来自 sim/economy.ts）：
+#   1. 每种有产出的资源必须有 sink（perTurn.consume 或 action.cost > 0），否则报 noSink
+#   2. 每个 action 必须净消耗至少一个 cost 资源（gain[r] >= cost[r] 对所有 r 会判自维持并抛错）
+# 模板只给起点；具体数值要按玩法调。未映射的机制走 generic。
+templates:
+  generic:
+    label: 通用
+    components:
+      resources:
+        - { key: token, name: 通用token }
+    economy:
+      resources: [token]
+      initial: { token: 0 }
+      perTurn: [{ resource: token, produce: 3, consume: 0 }]
+      actions:
+        - { key: spend, name: 消费得分, cost: { token: 3 }, vp: 1 }
+      stallK: 3
+    scoring:
+      endTrigger: 任一玩家达到 10 VP，完成当前轮后终局
+      vpSources:
+        - { key: spend, name: 消费得分, description: 每次花费 3 token 得 1 VP }
+
+  race:
+    label: 竞速/推进
+    components:
+      resources:
+        - { key: resource, name: 推进资源 }
+        - { key: speed, name: 进度 }
+    economy:
+      resources: [resource, speed]
+      initial: { resource: 0, speed: 0 }
+      perTurn: [{ resource: resource, produce: 3, consume: 0 }]
+      actions:
+        - { key: advance, name: 推进, cost: { resource: 3 }, gain: { speed: 1 }, vp: 0 }
+        - { key: finish, name: 冲线得分, cost: { speed: 2 }, vp: 2 }
+      stallK: 3
+    scoring:
+      endTrigger: 任一玩家完成 5 段进度后终局
+      vpSources:
+        - { key: finish, name: 冲线得分, description: 每 2 点进度换 2 VP }
+
+  hidden-info:
+    label: 有限信息/推理
+    components:
+      resources:
+        - { key: action, name: 行动点 }
+        - { key: clue, name: 线索 }
+    economy:
+      resources: [action, clue]
+      initial: { action: 0, clue: 0 }
+      perTurn: [{ resource: action, produce: 3, consume: 0 }]
+      # 得分动作排在前：greedy 先试 accuse（线索够则指认），再 investigate 攒线索。
+      # 若 investigate 在前会把行动点花光，accuse 永远触发不了（totalVp=0）。
+      actions:
+        - { key: accuse, name: 指认, cost: { clue: 2, action: 1 }, vp: 3 }
+        - { key: investigate, name: 调查, cost: { action: 2 }, gain: { clue: 1 }, vp: 0 }
+      stallK: 3
+    scoring:
+      endTrigger: 任一玩家成功指认 3 次后终局
+      vpSources:
+        - { key: accuse, name: 指认得分, description: 每次正确指认得 3 VP }
+
+  engine:
+    label: 引擎/构筑
+    components:
+      resources:
+        - { key: gem, name: 基础资源 }
+        - { key: bonus, name: 永久加成 }
+    economy:
+      resources: [gem, bonus]
+      initial: { gem: 0, bonus: 0 }
+      perTurn: [{ resource: gem, produce: 5, consume: 0 }]
+      # 得分动作在前；gem 产量 5 让 invest(3) 与 buy(4) 都有机会触发。
+      actions:
+        - { key: buy, name: 购买兑现, cost: { gem: 4, bonus: 1 }, vp: 2 }
+        - { key: invest, name: 投资引擎, cost: { gem: 3 }, gain: { bonus: 1 }, vp: 0 }
+      stallK: 3
+    scoring:
+      endTrigger: 任一玩家达到 10 VP，完成当前轮后终局
+      vpSources:
+        - { key: buy, name: 购买得分, description: 每次购买得 2 VP }
+
+  conflict:
+    label: 冲突/争夺
+    components:
+      resources:
+        - { key: supply, name: 补给 }
+        - { key: unit, name: 单位 }
+    economy:
+      resources: [supply, unit]
+      initial: { supply: 0, unit: 0 }
+      perTurn: [{ resource: supply, produce: 4, consume: 0 }]
+      # 得分动作在前；supply 产量 4 兼顾 recruit(3) 与 attack(1)。
+      actions:
+        - { key: attack, name: 进攻, cost: { unit: 2, supply: 1 }, vp: 3 }
+        - { key: recruit, name: 招募, cost: { supply: 3 }, gain: { unit: 1 }, vp: 0 }
+      stallK: 3
+    scoring:
+      endTrigger: 任一玩家达到 12 VP，完成当前轮后终局
+      vpSources:
+        - { key: attack, name: 进攻得分, description: 每次进攻得 3 VP }
+
+  coop:
+    label: 合作/同步
+    components:
+      resources:
+        - { key: effort, name: 共同努力 }
+        - { key: token, name: 团队token }
+    economy:
+      resources: [effort, token]
+      initial: { effort: 0, token: 0 }
+      perTurn: [{ resource: effort, produce: 3, consume: 0 }]
+      actions:
+        - { key: contribute, name: 贡献, cost: { effort: 3 }, gain: { token: 1 }, vp: 0 }
+        - { key: complete, name: 完成目标, cost: { token: 3 }, vp: 2 }
+      stallK: 3
+    scoring:
+      endTrigger: 团队累计完成 5 个目标后结算
+      vpSources:
+        - { key: complete, name: 目标得分, description: 每完成一个目标得 2 VP }
+
+  luck:
+    label: 押注/运气
+    components:
+      resources:
+        - { key: token, name: 赌注资源 }
+        - { key: stake, name: 筹码 }
+    economy:
+      resources: [token, stake]
+      initial: { token: 0, stake: 0 }
+      perTurn: [{ resource: token, produce: 3, consume: 0 }]
+      actions:
+        - { key: gamble, name: 加注, cost: { token: 3 }, gain: { stake: 1 }, vp: 0 }
+        - { key: cashout, name: 收手兑现, cost: { stake: 2 }, vp: 3 }
+      stallK: 3
+    scoring:
+      endTrigger: 任一玩家达到 12 VP，完成当前轮后终局
+      vpSources:
+        - { key: cashout, name: 兑现得分, description: 每次收手得 3 VP }
+
+# 机制 key → 模板名。按命中机制顺序取第一个有映射的。
+mechanismMap:
+  progress-track: race
+  time-track: race
+  route-building: race
+  network-building: race
+  grid-movement: race
+
+  hidden-roles: hidden-info
+  logical-deduction: hidden-info
+  bluffing: hidden-info
+  secret-objectives: hidden-info
+  word-guessing: hidden-info
+  voting: hidden-info
+
+  engine-building: engine
+  deck-building: engine
+  set-collection: engine
+  card-driven: engine
+  economic-management: engine
+  hand-management: engine
+  multi-use-cards: engine
+  pick-up-and-deliver: engine
+  stock-holding: engine
+  drafting: engine
+
+  combat-resolution: conflict
+  area-control: conflict
+  worker-placement: conflict
+  auction: conflict
+
+  cooperation: coop
+  simultaneous-action: coop
+  narrative: coop
+  legacy: coop
+
+  push-your-luck: luck
+  dice-driven: luck
+  dice-placement: luck
+  light-dice-strategy: luck
+  reaction: luck

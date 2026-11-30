@@ -53,12 +53,23 @@ class DraftSessionTest {
     }
 
     @Test
-    void twoPlayersEachGetEight() {
+    void twoPlayersEachGetFour() {
         DraftSession s = new DraftSession(99L, 2);
         pickAll(s, true); // 全程代选
         assertTrue(s.finished());
-        assertEquals(8, s.hands().get(1).size());
-        assertEquals(8, s.hands().get(2).size());
+        assertEquals(4, s.hands().get(1).size());
+        assertEquals(4, s.hands().get(2).size());
+    }
+
+    @Test
+    void handCapIsFourForEveryPlayerCount() {
+        for (int n = 2; n <= 6; n++) {
+            DraftSession s = new DraftSession(2026L + n, n);
+            pickAll(s, false);
+            for (int seat = 1; seat <= n; seat++) {
+                assertEquals(4, s.hands().get(seat).size(), n + " 人局座位 " + seat + " 应恰好 4 张");
+            }
+        }
     }
 
     @Test

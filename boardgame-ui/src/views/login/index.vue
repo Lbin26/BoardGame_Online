@@ -21,6 +21,12 @@ const form = reactive({
   uuid: '',
 })
 
+// 注册成功后跳回登录页时带上账号，这里直接预填，省去重复输入
+const prefilledUsername = route.query.username
+if (typeof prefilledUsername === 'string' && prefilledUsername) {
+  form.username = prefilledUsername
+}
+
 const captchaEnabled = ref(true)
 const captchaImg = ref('')
 const loading = ref(false)

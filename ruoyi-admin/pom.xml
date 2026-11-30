@@ -139,6 +139,20 @@
             <version>${revision}</version>
         </dependency>
 
+        <!--  桌游对战模块：茂林源记（Root）  -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>dicego-root</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!--  桌游对战模块：王权骰铸（Dice Throne）  -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>dicego-throne</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
         <!-- Spring Boot Admin 客户端 -->
         <dependency>
             <groupId>de.codecentric</groupId>

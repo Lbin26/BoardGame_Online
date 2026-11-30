@@ -5,12 +5,16 @@ const mocks = vi.hoisted(() => ({
   splendor: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
   hg: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
   ma: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
+  throne: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
+  root: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
 }))
 
 vi.mock('@/api/xiangqi', () => mocks.chess)
 vi.mock('@/api/splendor', () => mocks.splendor)
 vi.mock('@/api/halliGalli', () => mocks.hg)
 vi.mock('@/api/magicalAthlete', () => mocks.ma)
+vi.mock('@/api/diceThrone', () => mocks.throne)
+vi.mock('@/api/root', () => mocks.root)
 
 import { PLAYABLE_ADAPTERS, adapterByGameCode, adapterOf } from '@/constants/gameAdapters'
 
@@ -19,19 +23,24 @@ describe('game adapters registry', () => {
     vi.clearAllMocks()
   })
 
-  it('四款可玩桌游都注册了路由与容量范围', () => {
-    expect(PLAYABLE_ADAPTERS.map((a) => a.key)).toEqual(['xiangqi', 'splendor', 'halliGalli', 'magicalAthlete', 'incanGold'])
+  it('可玩桌游都注册了路由与容量范围', () => {
+    expect(PLAYABLE_ADAPTERS.map((a) => a.key)).toEqual(['xiangqi', 'splendor', 'halliGalli', 'magicalAthlete', 'diceThrone', 'incanGold', 'root'])
     expect(adapterOf('halliGalli')!.route('ABC123')).toBe('/halli-galli/ABC123')
     expect(adapterOf('magicalAthlete')!.route('ABC123')).toBe('/magical-athlete/ABC123')
+    expect(adapterOf('diceThrone')!.route('ABC123')).toBe('/dice-throne/ABC123')
+    expect(adapterOf('diceThrone')!.capacities).toEqual([2, 3, 4])
+    expect(adapterOf('root')!.route('ABC123')).toBe('/root/ABC123')
     expect(adapterOf('splendor')!.capacities).toEqual([2, 3, 4])
     expect(adapterOf('halliGalli')!.capacities).toEqual([2, 3, 4, 5, 6])
     expect(adapterOf('magicalAthlete')!.capacities).toEqual([2, 3, 4, 5, 6])
+    expect(adapterOf('root')!.capacities).toEqual([2, 3, 4])
     expect(adapterOf('unknown')).toBeUndefined()
   })
 
   it('数据库 game_code 能反查到适配器（halli_galli / magical_athlete）', () => {
     expect(adapterByGameCode('halli_galli')!.key).toBe('halliGalli')
     expect(adapterByGameCode('magical_athlete')!.key).toBe('magicalAthlete')
+    expect(adapterByGameCode('dice_throne')!.key).toBe('diceThrone')
     expect(adapterByGameCode('splendor')!.label).toBe('璀璨宝石 Splendor')
     expect(adapterByGameCode('xiangqi')!.route('R1')).toBe('/game/R1')
     expect(adapterByGameCode('nope')).toBeUndefined()
@@ -77,5 +86,59 @@ describe('game adapters registry', () => {
       seatedCount: 1,
     })
     expect(mocks.hg.getRoom).toHaveBeenCalledWith('H1', 'alice')
+  })
+
+  it('茂林源记探测与建房走 root api', async () => {
+    mocks.root.getRoom.mockResolvedValue({
+      success: true,
+      room: {
+        roomId: 'R1',
+        hostName: 'alice',
+        maxPlayers: 4,
+        status: 'WAITING',
+        seats: [
+          { seatNo: 1, factionCode: 'MARQUISE', factionName: '猫侯爵', color: '#d98c3f', name: 'alice', online: true, afk: false },
+          { seatNo: 2, factionCode: 'EYRIE', factionName: '鹰王朝', color: '#3f7fd9', name: null, online: false, afk: false },
+        ],
+        mySeatNo: 1,
+        afkPlayers: [],
+      },
+    })
+    mocks.root.createRoom.mockResolvedValue({ success: true, room: { roomId: 'R2' } })
+
+    const probe = await adapterOf('root')!.probeRoom('R1', 'alice')
+    expect(probe).toMatchObject({ success: true, status: 'WAITING', hostName: 'alice', maxPlayers: 4, seatedCount: 1 })
+    expect(mocks.root.getRoom).toHaveBeenCalledWith('R1', 'alice')
+
+    const created = await adapterOf('root')!.createRoom('alice', 3)
+    expect(created).toMatchObject({ success: true, roomId: 'R2' })
+    expect(mocks.root.createRoom).toHaveBeenCalledWith('alice', 3)
+  })
+
+  it('王权骰铸探测与建房走 diceThrone api', async () => {
+    mocks.throne.getRoom.mockResolvedValue({
+      success: true,
+      room: {
+        roomId: 'T1',
+        hostName: 'alice',
+        maxPlayers: 2,
+        status: 'WAITING',
+        seats: [
+          { seatNo: 1, name: 'alice', online: true, afk: false, heroId: 'fire-mage' },
+          { seatNo: 2, name: null, online: false, afk: false, heroId: null },
+        ],
+        mySeatNo: 1,
+        afkPlayers: [],
+      },
+    })
+    mocks.throne.createRoom.mockResolvedValue({ success: true, room: { roomId: 'T2' } })
+
+    const probe = await adapterOf('diceThrone')!.probeRoom('T1', 'alice')
+    expect(probe).toMatchObject({ success: true, status: 'WAITING', hostName: 'alice', maxPlayers: 2, seatedCount: 1 })
+    expect(mocks.throne.getRoom).toHaveBeenCalledWith('T1', 'alice')
+
+    const created = await adapterOf('diceThrone')!.createRoom('alice', 2)
+    expect(created).toMatchObject({ success: true, roomId: 'T2' })
+    expect(mocks.throne.createRoom).toHaveBeenCalledWith('alice', 2)
   })
 })

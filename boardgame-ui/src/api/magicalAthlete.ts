@@ -99,6 +99,10 @@ export interface MagicalAthleteSnapshot {
   musterProgress?: Record<string, number>
   /** 过往场次已出场过的选手 key（公开字段，用于手牌灰显） */
   usedRacerKeys?: string[]
+  /** 轮抽总批次，由服务端推导下发，前端不再按变体硬编码 */
+  totalBatches?: number
+  /** 每名玩家的选手上限（当前恒为 4） */
+  racersPerPlayer?: number
 }
 
 /** 选手展示信息（由 racerKey 映射，M1 前端内置 catalog） */

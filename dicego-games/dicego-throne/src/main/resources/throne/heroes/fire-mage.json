@@ -1,0 +1,201 @@
+{
+  "id": "fire-mage",
+  "name": "火法",
+  "description": "远程法术爆发型英雄，擅长通过火焰法术造成高额伤害，积攒火焰专精强化能力。",
+  "maxHp": 50,
+  "diceFaces": [
+    { "value": 1, "name": "火焰", "icon": "🔥", "color": "#ff6600" },
+    { "value": 2, "name": "火焰", "icon": "🔥", "color": "#ff6600" },
+    { "value": 3, "name": "火焰", "icon": "🔥", "color": "#ff6600" },
+    { "value": 4, "name": "燃烧", "icon": "💥", "color": "#cc0000" },
+    { "value": 5, "name": "火魂", "icon": "💫", "color": "#ff9900" },
+    { "value": 6, "name": "流星", "icon": "☄️", "color": "#ff3366" }
+  ],
+  "skills": [
+    {
+      "id": "fireball",
+      "name": "火球术",
+      "description": "造成火焰面数量×2点伤害，获得1个火焰专精",
+      "requiredPattern": { "type": "count", "faceName": "火焰", "min": 3 },
+      "damagePerFace": { "base": 0, "faceName": "火焰", "perFace": 2 },
+      "attack": true,
+      "effects": [
+        { "type": "damage", "value": 0, "target": "target", "description": "每个火焰面造成2点伤害" }
+      ],
+      "selfTokens": [
+        { "tokenType": "FIRE_MASTERY", "stacks": 1 }
+      ],
+      "upgradeBonusFace": "火焰"
+    },
+    {
+      "id": "burning-spirit",
+      "name": "燃烧之灵",
+      "description": "对所有对手造成火魂数量点伤害，获得火魂×2个火焰专精",
+      "requiredPattern": { "type": "count", "faceName": "火魂", "min": 2 },
+      "damagePerFace": { "base": 0, "faceName": "火魂", "perFace": 1 },
+      "attack": true,
+      "effects": [
+        { "type": "aoe", "value": 0, "target": "allOpponents", "description": "对所有对手造成火魂数量的伤害" }
+      ],
+      "selfTokens": [
+        { "tokenType": "FIRE_MASTERY", "stacks": 0, "dynamicFace": "火魂", "perFace": 2 }
+      ],
+      "upgradeBonusFace": "火魂"
+    },
+    {
+      "id": "flame-burst",
+      "name": "炎爆术",
+      "description": "造成6点伤害，额外投骰：火焰+3伤/燃烧=灼烧/火魂=2专精/流星=倒地",
+      "requiredPattern": { "type": "exact_set", "faces": { "火焰": 3, "流星": 1 } },
+      "flatDamage": 6,
+      "attack": true,
+      "effects": [
+        { "type": "rollBonus", "target": "target", "description": "额外骰子: 火焰+3伤害 / 燃烧=灼烧 / 火魂=2火焰专精 / 流星=倒地" }
+      ],
+      "upgradeFlatBonus": 2,
+      "bonusRolls": [
+        { "value": 1, "damageBonus": 3, "description": "火焰: 额外+3伤害" },
+        { "value": 2, "damageBonus": 3, "description": "火焰: 额外+3伤害" },
+        { "value": 3, "damageBonus": 3, "description": "火焰: 额外+3伤害" },
+        { "value": 4, "tokenType": "BURN", "stacks": 1, "target": "target", "description": "燃烧: 施加灼烧" },
+        { "value": 5, "tokenType": "FIRE_MASTERY", "stacks": 2, "target": "self", "description": "火魂: 获得2火焰专精" },
+        { "value": 6, "tokenType": "KNOCKDOWN", "stacks": 1, "target": "target", "description": "流星: 施加倒地" }
+      ]
+    },
+    {
+      "id": "burn-out",
+      "name": "燃烧殆尽",
+      "description": "移除最多4层火焰专精，每层造成3点不可防御伤害，获得1层火焰专精",
+      "requiredPattern": { "type": "exact_set", "faces": { "火焰": 1, "燃烧": 1, "火魂": 1, "流星": 1 } },
+      "attack": true,
+      "effects": [
+        { "type": "damage", "target": "target", "description": "每移除1层火焰专精造成3点不可防御伤害（最多4层=12伤害）" }
+      ],
+      "consumeTokenDamage": {
+        "tokenType": "FIRE_MASTERY",
+        "maxConsume": 4,
+        "perStack": 3,
+        "unblockable": true
+      },
+      "selfTokens": [
+        { "tokenType": "FIRE_MASTERY", "stacks": 1 }
+      ]
+    }
+  ],
+  "defenseSkill": {
+    "name": "火焰护盾",
+    "baseDice": 4,
+    "description": "投4个防御骰，每投出一个火焰造成1点不可防御伤害，投出流星获得1个火焰专精",
+    "mode": "FIRE_SHIELD",
+    "counterFace": "火焰",
+    "masteryFace": "流星",
+    "masteryToken": "FIRE_MASTERY"
+  },
+  "tokens": [
+    {
+      "type": "KNOCKDOWN", "name": "倒地", "maxStacks": 1, "debuff": true,
+      "description": "进攻投掷阶段开始前需花费2CP移除，否则跳过进攻投掷阶段并移除此指示物"
+    },
+    {
+      "type": "BURN", "name": "灼烧", "maxStacks": 1, "debuff": true,
+      "description": "维持阶段受到2点伤害，持续"
+    },
+    {
+      "type": "FIRE_MASTERY", "name": "火焰专精", "maxStacks": 5, "debuff": false,
+      "description": "维持阶段必须移除1个（冷却），该指示物会提升各种能力的效果"
+    },
+    {
+      "type": "STUN", "name": "眩晕", "maxStacks": 1, "debuff": true,
+      "description": "不能执行任何行动；攻击结束后移除"
+    }
+  ],
+  "cardDeck": [
+    {
+      "id": "fm-inferno", "name": "地狱火", "type": "ACTION", "cpCost": 2,
+      "description": "造成3点伤害",
+      "effects": [{ "type": "damage", "value": 3, "target": "enemy" }]
+    },
+    {
+      "id": "fm-flame-strike", "name": "烈焰打击", "type": "ACTION", "cpCost": 3,
+      "description": "造成5点伤害",
+      "effects": [{ "type": "damage", "value": 5, "target": "enemy" }]
+    },
+    {
+      "id": "fm-ignite", "name": "点燃", "type": "ACTION", "cpCost": 1,
+      "description": "对目标施加灼烧",
+      "effects": [{ "type": "applyToken", "tokenType": "BURN", "target": "enemy" }]
+    },
+    {
+      "id": "fm-meditate", "name": "冥想", "type": "ACTION", "cpCost": 1,
+      "description": "获得2点CP",
+      "effects": [{ "type": "cpGain", "value": 2, "target": "self" }]
+    },
+    {
+      "id": "fm-phoenix", "name": "凤凰涅槃", "type": "ACTION", "cpCost": 2,
+      "description": "回复5点HP",
+      "effects": [{ "type": "heal", "value": 5, "target": "self" }]
+    },
+    {
+      "id": "fm-focus", "name": "精神集中", "type": "ACTION", "cpCost": 0,
+      "description": "抽2张牌",
+      "effects": [{ "type": "draw", "value": 2, "target": "self" }]
+    },
+    {
+      "id": "fm-stun-bolt", "name": "眩晕冲击", "type": "ACTION", "cpCost": 2,
+      "description": "造成2点伤害并施加眩晕",
+      "effects": [
+        { "type": "damage", "value": 2, "target": "enemy" },
+        { "type": "applyToken", "tokenType": "STUN", "target": "enemy" }
+      ]
+    },
+    {
+      "id": "fm-upgrade-fireball", "name": "火球强化", "type": "UPGRADE", "cpCost": 3,
+      "description": "升级火球术：每个火焰面额外+1伤害",
+      "effects": [{ "type": "modifySkill", "target": "self" }],
+      "upgradeTarget": "fireball"
+    },
+    {
+      "id": "fm-upgrade-burst", "name": "炎爆强化", "type": "UPGRADE", "cpCost": 3,
+      "description": "升级炎爆术：基础伤害+2",
+      "effects": [{ "type": "modifySkill", "target": "self" }],
+      "upgradeTarget": "flame-burst"
+    },
+    {
+      "id": "fm-draw-power", "name": "汲取力量", "type": "ACTION", "cpCost": 1,
+      "description": "获得1个火焰专精",
+      "effects": [{ "type": "applyToken", "tokenType": "FIRE_MASTERY", "target": "self" }]
+    },
+    {
+      "id": "fm-fire-shield", "name": "火焰护体", "type": "ACTION", "cpCost": 2,
+      "description": "回复3点HP并获得1个火焰专精",
+      "effects": [
+        { "type": "heal", "value": 3, "target": "self" },
+        { "type": "applyToken", "tokenType": "FIRE_MASTERY", "target": "self" }
+      ]
+    },
+    {
+      "id": "fm-scorch", "name": "焦土", "type": "ACTION", "cpCost": 2,
+      "description": "造成2点伤害并施加灼烧",
+      "effects": [
+        { "type": "damage", "value": 2, "target": "enemy" },
+        { "type": "applyToken", "tokenType": "BURN", "target": "enemy" }
+      ]
+    },
+    {
+      "id": "fm-flash-burn", "name": "瞬焰", "type": "ACTION", "cpCost": 1,
+      "description": "造成4点伤害",
+      "effects": [{ "type": "damage", "value": 4, "target": "enemy" }]
+    },
+    {
+      "id": "fm-ember-draw", "name": "余烬抽牌", "type": "ACTION", "cpCost": 2,
+      "description": "抽3张牌",
+      "effects": [{ "type": "draw", "value": 3, "target": "self" }]
+    },
+    {
+      "id": "fm-upgrade-spirit", "name": "燃烧强化", "type": "UPGRADE", "cpCost": 3,
+      "description": "升级燃烧之灵：每个火魂额外+1伤害",
+      "effects": [{ "type": "modifySkill", "target": "self" }],
+      "upgradeTarget": "burning-spirit"
+    }
+  ]
+}

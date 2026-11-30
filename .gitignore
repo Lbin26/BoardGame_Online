@@ -63,3 +63,7 @@ application-ga.yml
 # Local agent data (do not publish)
 /.workbuddy/
 
+# Local release archives and old build snapshots (too large for git hosting)
+/dicego-v6.0.1-release.tar.gz
+/boardgame-ui/dist_old_*/
+

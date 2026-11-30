@@ -5,7 +5,7 @@ vi.mock('@/utils/request', () => ({
 }))
 
 import { rawRequest } from '@/utils/request'
-import { getSamples, getMechanisms, validateGame, runSim, runSweep } from '@/api/design'
+import { getSamples, getMechanisms, validateGame, runSim, runSweep, remixGame } from '@/api/design'
 import { router } from '@/router'
 
 const get = vi.mocked(rawRequest.get)
@@ -48,6 +48,14 @@ describe('api/design', () => {
     const body = { gameText: 'g', configText: 'c' }
     await runSweep(body)
     expect(post).toHaveBeenCalledWith('/design-api/sweep', body, { timeout: 30000 })
+  })
+
+  it('remixGame → POST /design-api/remix {keywords, key}，无 timeout 覆盖', async () => {
+    post.mockResolvedValue({ text: '', matched: [], templateName: 'generic', templateLabel: '通用', warnings: [] })
+    await remixGame(['背叛', '竞速'], 'betrayRace')
+    expect(post).toHaveBeenCalledWith('/design-api/remix', { keywords: ['背叛', '竞速'], key: 'betrayRace' })
+    await remixGame(['合作'])
+    expect(post).toHaveBeenLastCalledWith('/design-api/remix', { keywords: ['合作'], key: undefined })
   })
 })
 
