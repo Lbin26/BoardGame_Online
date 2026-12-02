@@ -11,11 +11,14 @@ WorkingDirectory=/opt/dicego/server
 Environment=LANG=C.UTF-8
 Environment=LC_ALL=C.UTF-8
 Environment=JAVA_OPTS=-Djava.security.egd=file:/dev/./urandom
-# 2 核 2G 机器必须显式限制堆与元空间：不加上限时 ZGC 会把可用内存压到 200M 以下，
-# 曾导致 sshd/nginx/java 全部无响应。与 mysqld(约 400M) 共存时 768M 堆是安全值。
+# 2 核 2G 机器不要盲目放大堆：JDK21 默认 MaxHeapSize 约为物理内存 1/4（≈435M），
+# 实测配合 mysqld 后 cgroup 约 900M、可稳定运行。v6.0.3 曾尝试
+#   -Xms256m -Xmx768m -XX:MaxMetaspaceSize=256m
+# 结果重启后整机无响应（疑似 Metaspace OOM + HeapDump 写盘 +
+# Restart=on-failure 形成重启风暴），已回退。
+# 若以后要显式设限：用 -Xmx512m、不要限制 Metaspace，并先在低峰验证。
 # additional-location 覆盖 classpath 内的 application-prod.yml，密码等敏感项只放服务器本地
 ExecStart=/usr/bin/java -Djava.security.egd=file:/dev/./urandom -Dserver.port=8080 \
-  -Xms256m -Xmx768m -XX:MaxMetaspaceSize=256m \
   -XX:+HeapDumpOnOutOfMemoryError -XX:+UseZGC $JAVA_OPTS \
   -jar /opt/dicego/server/dicego.jar \
   --spring.config.additional-location=file:/opt/dicego/config/
