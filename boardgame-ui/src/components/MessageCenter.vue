@@ -3,9 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import {
-  listAdminMessages,
   listMessages,
-  markAdminMessageRead,
+  markAllOpinionsHandled,
   markAllRead,
   markMessageRead,
   markOpinionHandled,
@@ -37,13 +36,17 @@ const {
 const open = ref(false)
 const tab = ref<'inbox' | 'admin'>('inbox')
 const messages = ref<InboxMessage[]>([])
-const adminMessages = ref<InboxMessage[]>([])
 const opinions = ref<Opinion[]>([])
 
-/** 总未读 = 系统通知 + 私信 + （管理员的）待查看意见 */
+/**
+ * 总未读 = 系统通知 + 私信 + 管理员待查看意见。
+ *
+ * 意见统一以 opinion.status 为准：意见管理页点击后会把它置为已查看，
+ * 红点必须同步消失；不再单独读意见类通知的 read，避免两套状态漂移。
+ */
 const unread = computed(() => {
   const personal = messages.value.filter((m) => !m.read).length
-  const opinionUnread = admin.value ? adminMessages.value.filter((m) => !m.read).length : 0
+  const opinionUnread = admin.value ? opinions.value.filter((o) => o.status === 0).length : 0
   return systemUnread.value + personal + opinionUnread
 })
 
@@ -59,7 +62,6 @@ const publishing = ref(false)
 function refreshLocal(): void {
   messages.value = listMessages(userName.value)
   if (admin.value) {
-    adminMessages.value = listAdminMessages()
     opinions.value = listOpinions()
   }
 }
@@ -79,14 +81,14 @@ function toggle(): void {
 
 function openMessage(message: InboxMessage): void {
   if (!message.read) {
-    if (message.kind === 'opinion' && admin.value) markAdminMessageRead(message.id)
-    else markMessageRead(message.id)
+    markMessageRead(message.id)
     refreshLocal()
   }
 }
 
 function readAll(): void {
   markAllRead(userName.value)
+  if (admin.value) markAllOpinionsHandled()
   readAllNotices()
   refreshLocal()
 }

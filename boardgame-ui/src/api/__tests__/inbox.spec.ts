@@ -5,6 +5,7 @@ import {
   listAdminMessages,
   listMessages,
   listOpinions,
+  markAllOpinionsHandled,
   markAllRead,
   markMessageRead,
   markOpinionHandled,
@@ -73,6 +74,18 @@ describe('opinions', () => {
 
     markOpinionHandled(opinion.id)
     expect(listOpinions()[0].status).toBe(1)
+    // 红点读的是通知 read，处理意见后必须同步清空，否则管理员永远看到 1 条未读
+    expect(listAdminMessages().every((m) => m.read)).toBe(true)
+  })
+
+  it('markAllOpinionsHandled clears both opinion status and admin unread', () => {
+    sendOpinion('alice', '小爱', '意见一')
+    sendOpinion('bob', '小王', '意见二')
+    expect(listAdminMessages().filter((m) => !m.read)).toHaveLength(2)
+
+    markAllOpinionsHandled()
+    expect(listOpinions().every((o) => o.status === 1)).toBe(true)
+    expect(listAdminMessages().filter((m) => !m.read)).toHaveLength(0)
   })
 
   it('opinions do not enter normal users notice list', () => {

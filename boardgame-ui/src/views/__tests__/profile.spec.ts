@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     fetchProfile: vi.fn(),
   },
   api: { updateProfile: vi.fn(), uploadAvatar: vi.fn() },
-  matchApi: { getRecentMatches: vi.fn() },
+  matchApi: { getRecentMatches: vi.fn(), getAllMatches: vi.fn() },
 }))
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
@@ -56,6 +56,7 @@ describe('profile page', () => {
     mocks.api.uploadAvatar.mockResolvedValue({ ossId: 1, url: '/api/avatar/1' })
     mocks.store.fetchProfile.mockResolvedValue(undefined)
     mocks.matchApi.getRecentMatches.mockResolvedValue({ success: true, matches: [] })
+    mocks.matchApi.getAllMatches.mockResolvedValue({ success: true, total: 0, matches: [] })
   })
 
   it('hydrates form from store and splits favorite zone keys', async () => {
@@ -189,5 +190,34 @@ describe('profile page', () => {
     await flushPromises()
     expect(w.findAll('.recent-item')).toHaveLength(0)
     expect(w.find('.recent-empty').text()).toContain('还没有对局记录')
+  })
+
+  it('全部战局：分页接口按当前页码请求并渲染明细', async () => {
+    mocks.matchApi.getAllMatches.mockResolvedValue({
+      success: true,
+      total: 1,
+      pageNum: 1,
+      pageSize: 10,
+      matches: [
+        {
+          matchNo: 'M9',
+          gameCode: 'halli_galli',
+          playerCount: 3,
+          seatNo: 2,
+          rankNo: 1,
+          score: 42,
+          win: true,
+          status: '2',
+          startTime: '2026-11-21T20:00:00',
+          endTime: '2026-11-21T20:12:00',
+        },
+      ],
+    })
+    const w = mountProfile()
+    await flushPromises()
+    expect(mocks.matchApi.getAllMatches).toHaveBeenCalledWith(1, 10)
+    expect(w.find('.all-card').text()).toContain('全部战局')
+    expect(w.find('.all-card').text()).toContain('德国心脏病 Halli Galli')
+    expect(w.find('.all-card').text()).toContain('42')
   })
 })

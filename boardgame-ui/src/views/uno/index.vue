@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import * as api from '@/api/uno'
 import type { UnoCard, UnoColor, UnoRank, UnoRoomInfo, UnoSnapshot } from '@/api/uno'
+import { useChat, type ChatMessage } from '@/composables/useChat'
 import { useGameWebSocket } from '@/composables/useGameWebSocket'
 import { forgetLastRoom } from '@/composables/useLastRoom'
 import { useRoomEntry } from '@/composables/useRoomEntry'
@@ -22,6 +23,8 @@ const pendingWild = ref<UnoCard | null>(null)
 type SortMode = 'default' | 'color' | 'type'
 const sortMode = ref<SortMode>('default')
 const nowMs = ref(Date.now())
+const chatBox = ref<HTMLElement | null>(null)
+const actionLogs = ref<ChatMessage[]>([])
 /** 抓喊已发出、等待服务端罚牌广播，避免连点重复发消息 */
 const catchPending = ref(false)
 let clockTimer: ReturnType<typeof setInterval> | null = null
@@ -36,6 +39,30 @@ const COLOR_META: Record<string, { name: string; hex: string }> = {
 const COLOR_CHOICES: UnoColor[] = ['RED', 'YELLOW', 'GREEN', 'BLUE']
 const COLOR_ORDER: Record<UnoColor, number> = { RED: 0, YELLOW: 1, GREEN: 2, BLUE: 3, WILD: 4 }
 const TYPE_ORDER: Record<UnoCard['type'], number> = { SKIP: 0, REVERSE: 1, DRAW2: 2, WILD: 3, WILD_DRAW4: 4, NUMBER: 5 }
+const EFFECT_TEXT: Record<string, string> = {
+  SKIP: '跳过', REVERSE: '反转', DRAW2: '罚抽 2 张', WILD_DRAW4: '罚抽 4 张',
+}
+/** 聊天/播报里按座位取一个稳定的名字颜色 */
+const SEAT_COLORS = ['#d94f45', '#3d7fd6', '#e0a928', '#3f9e5c', '#8e5cc7', '#d97d3a']
+
+function whoColor(who: string): string {
+  if (who === 'system') return 'var(--muted)'
+  const seatNo = room.value?.seats.find((s) => s.name === who)?.seatNo
+    ?? snapshot.value?.players.find((p) => p.name === who)?.seatNo
+  return seatNo ? SEAT_COLORS[(seatNo - 1) % SEAT_COLORS.length] : 'var(--ink)'
+}
+
+function appendAction(who: string, text: string): void {
+  if (!text) return
+  actionLogs.value.push({ who, text, whoClass: '' })
+  if (actionLogs.value.length > 40) actionLogs.value.shift()
+}
+
+function describeCard(card: UnoCard | null | undefined): string {
+  if (!card) return '一张牌'
+  const color = COLOR_META[card.color]?.name ?? ''
+  return `${color}${typeLabel(card)}`
+}
 
 function colorHex(color: string | null | undefined): string {
   return COLOR_META[color ?? 'WILD']?.hex ?? '#888'
@@ -70,7 +97,7 @@ function syncMySeat(): void {
   if (mine) room.value = { ...room.value, mySeatNo: mine }
 }
 
-function handleMessage(msg: { type?: string; payload?: Record<string, any> }): void {
+function handleMessage(msg: { type?: string; playerName?: string; payload?: Record<string, any> }): void {
   const payload = msg?.payload ?? {}
   switch (msg?.type) {
     case 'PLAYER_JOINED':
@@ -82,6 +109,8 @@ function handleMessage(msg: { type?: string; payload?: Record<string, any> }): v
       adoptRoom(payload.room as UnoRoomInfo | null)
       rankings.value = []
       pendingWild.value = null
+      actionLogs.value = []
+      appendAction('system', '对局开始')
       break
     case 'STATE_SYNC':
       // 服务端按收件人个性化下发：这里绝不与其他玩家共享这份数据
@@ -90,28 +119,48 @@ function handleMessage(msg: { type?: string; payload?: Record<string, any> }): v
       // 抓喊成功后服务端会清空 pendingUno，据此解锁防重状态
       if (!snapshot.value?.pendingUno) catchPending.value = false
       break
-    case 'CARD_PLAYED':
+    case 'CARD_PLAYED': {
+      const who = (payload.playerName as string) ?? msg.playerName ?? '玩家'
+      const card = payload.card as UnoCard | undefined
+      const effect = EFFECT_TEXT[payload.effect as string] ?? ''
+      appendAction(who, `打出 ${describeCard(card)}${effect ? `（${effect}）` : ''}`)
       break
-    case 'CARD_DRAWN':
+    }
+    case 'CARD_DRAWN': {
+      const who = (payload.playerName as string) ?? msg.playerName ?? '玩家'
+      appendAction(who, `摸了 ${payload.count ?? 1} 张牌`)
       break
+    }
     case 'UNO_WINDOW':
+      appendAction((payload.playerName as string) ?? '玩家', '只剩 1 张，等待喊 UNO')
       ElMessage.warning(`${payload.playerName ?? '玩家'} 只剩 1 张，2 秒内需要喊 UNO！`)
       break
     case 'UNO_CALLED':
+      appendAction((payload.playerName as string) ?? '玩家', '喊了 UNO')
       ElMessage.success(`${payload.playerName ?? '玩家'} 喊了 UNO！`)
       break
     case 'UNO_CAUGHT':
+      appendAction((payload.catcherName as string) ?? '玩家',
+        `抓喊成功，${payload.targetName ?? '玩家'} 罚抽 ${payload.cards ?? 2} 张`)
       ElMessage.warning(`${payload.catcherName ?? '玩家'} 抓喊成功，${payload.targetName ?? '玩家'} 罚抽 ${payload.cards ?? 2} 张`)
       break
     case 'UNO_PENALTY':
-      ElMessage.warning(`${payload.playerName ?? '玩家'} 忘记喊 UNO，罚抽 2 张`)
+      appendAction('system', `${payload.playerName ?? '玩家'} 忘记喊 UNO，罚抽 ${payload.cards ?? 2} 张`)
+      ElMessage.warning(`${payload.playerName ?? '玩家'} 忘记喊 UNO，罚抽 ${payload.cards ?? 2} 张`)
       break
     case 'GAME_OVER':
       rankings.value = (payload.rankings ?? []) as UnoRank[]
+      appendAction('system', '对局结束')
       break
-    case 'ACTION_REJECT':
+    case 'ACTION_REJECT': {
       catchPending.value = false
-      ElMessage.warning((payload.message as string) ?? '操作被拒绝')
+      const message = (payload.message as string) ?? '操作被拒绝'
+      appendAction('system', message)
+      ElMessage.warning(message)
+      break
+    }
+    case 'CHAT':
+      addChatMsg(msg.playerName ?? '?', (payload.text as string) ?? '')
       break
     case 'ROOM_CLOSED':
       markServerClosed()
@@ -129,6 +178,11 @@ const { connected, replacedNotice, send, connect, markServerClosed } = useGameWe
   roomId: () => room.value?.roomId,
   playerName: () => myName.value,
   onMessage: handleMessage,
+})
+
+const { chatMessages, chatText, addChatMsg, sendChat } = useChat({
+  send: (text) => send({ type: 'CHAT', payload: { text } }),
+  scrollTarget: chatBox,
 })
 
 useRoomEntry({
@@ -425,12 +479,16 @@ async function copyRoomId(): Promise<void> {
 
       <section v-else class="playing">
         <div class="table">
-          <!-- 对手牌背统一放上排，避免把中央牌桌挤偏 -->
+          <!-- 对手只留名字与回合高亮；牌数在出牌顺序栏展示，不再摆牌背 -->
           <div class="opponents-row">
-            <div v-for="p in opponents" :key="p.seatNo" class="opponent" :class="{ active: currentSeat === p.seatNo }">
-              <div class="opponent-name">{{ p.name }} <span v-if="p.afk">（待机）</span></div>
-              <div class="card-back" aria-hidden="true"></div>
-            </div>
+            <span
+              v-for="p in opponents"
+              :key="p.seatNo"
+              class="opponent"
+              :class="{ active: currentSeat === p.seatNo }"
+            >
+              {{ p.name }}<span v-if="p.afk">（待机）</span>
+            </span>
           </div>
 
           <!-- 三栏：左=摸牌堆，中=出牌堆（严格居中），右=喊 UNO -->
@@ -533,6 +591,34 @@ async function copyRoomId(): Promise<void> {
 
         <div v-if="snapshot" class="pile-info">出牌堆共 {{ snapshot.discardPileSize }} 张</div>
 
+        <div class="bottom-panels">
+          <section class="panel chat-panel">
+            <h2>玩家聊天</h2>
+            <div ref="chatBox" class="chat-box">
+              <div v-for="(msg, i) in chatMessages" :key="i" class="chat-msg">
+                <span class="who" :style="{ color: whoColor(msg.who) }">{{ msg.who === 'system' ? '' : `${msg.who}：` }}</span>
+                <span>{{ msg.text }}</span>
+              </div>
+              <div v-if="!chatMessages.length" class="hint">暂无消息</div>
+            </div>
+            <div class="chat-input">
+              <input v-model="chatText" type="text" placeholder="说点什么…" maxlength="100" @keyup.enter="sendChat" />
+              <button type="button" class="chat-send" :disabled="!chatText.trim()" @click="sendChat">发送</button>
+            </div>
+          </section>
+
+          <section class="panel log-panel">
+            <h2>行动日志</h2>
+            <ul class="event-list">
+              <li v-for="(log, i) in [...actionLogs].reverse()" :key="i">
+                <span class="ev-who" :style="{ color: whoColor(log.who) }">{{ log.who === 'system' ? '系统' : log.who }}</span>
+                {{ log.text }}
+              </li>
+              <li v-if="!actionLogs.length" class="hint">暂无播报</li>
+            </ul>
+          </section>
+        </div>
+
         <section v-if="rankings.length" class="result">
           <h2>对局结束</h2>
           <div v-for="r in rankings" :key="r.seatNo" class="rank-row">
@@ -606,10 +692,12 @@ async function copyRoomId(): Promise<void> {
 .primary { padding: 10px 22px; border-radius: 999px; border: 1px solid var(--color-primary); background: var(--color-primary); color: #fff; cursor: pointer; &:disabled { opacity: .5; cursor: not-allowed; } }
 .ghost { padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
 .table { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 24px; background: var(--surface-2); border-radius: var(--radius); }
-.opponents-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; min-height: 20px; }
-.opponent { text-align: center; &.active .opponent-name { color: var(--color-primary); font-weight: 700; } }
-.opponent-name { font-size: 12px; margin-bottom: 6px; }
-.card-back { width: 62px; height: 88px; border-radius: 8px; border: 2px solid var(--color-primary); background: repeating-linear-gradient(45deg, var(--color-primary) 0 6px, var(--surface-1) 6px 12px); }
+.opponents-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 20px; }
+.opponent {
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface-1); color: var(--muted); font-size: 12px;
+  &.active { border-color: var(--color-primary); color: var(--color-primary); font-weight: 700; }
+}
 /* 左右等宽 + 中间 auto：出牌堆一定落在牌桌正中央 */
 .center { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; justify-items: center; gap: 20px; width: 100%; padding: 8px 0; }
 .pile-label { display: block; text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -662,6 +750,22 @@ async function copyRoomId(): Promise<void> {
 .color-picker { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-1); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; p { margin: 0 8px 0 0; font-size: 13px; } }
 .color-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; color: #fff; cursor: pointer; &.chosen { border-color: var(--ink); } }
 .pile-info { margin-top: 14px; font-size: 12px; color: var(--muted); }
+/* 聊天与行动日志放在牌桌下方，随内容自然伸展，由页面统一滚动 */
+.bottom-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; @media (max-width: 820px) { grid-template-columns: 1fr; } }
+.panel { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-1);
+  h2 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+}
+.chat-box { min-height: 80px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.chat-msg { margin-bottom: 6px; font-size: 12px; word-break: break-all; }
+.who { margin-right: 4px; font-weight: 600; }
+.chat-input { display: flex; gap: 8px;
+  input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 12px; }
+}
+.chat-send { padding: 6px 10px; border: 1px solid var(--color-primary); border-radius: 6px; background: var(--color-primary); color: #fff; font-size: 12px; cursor: pointer; &:disabled { opacity: .5; cursor: not-allowed; } }
+.event-list { margin: 0; padding: 0; list-style: none;
+  li { padding: 3px 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+}
+.ev-who { margin-right: 4px; font-weight: 600; }
 .result { margin-top: 24px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-1); }
 .rank-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 13px; }
 </style>

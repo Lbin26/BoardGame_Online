@@ -25,6 +25,8 @@ export interface InboxMessage {
   /** ISO 时间字符串 */
   createdAt: string
   read: boolean
+  /** 意见类通知对应的意见 id，便于处理意见时同步清掉红点 */
+  opinionId?: string
 }
 
 export interface Opinion {
@@ -143,6 +145,7 @@ export function sendOpinion(userName: string, nickName: string, content: string)
     content,
     createdAt: opinion.createdAt,
     read: false,
+    opinionId: opinion.id,
   }
   persist(MESSAGES_KEY, [...loadMessages(), message])
   return opinion
@@ -171,11 +174,41 @@ export function markAdminMessageRead(id: string): void {
   )
 }
 
-/** 管理员把某条意见标记为已查看 */
+/**
+ * 管理员把某条意见标记为已查看。
+ *
+ * 必须同时把对应的意见类通知标为已读：消息中心红点读的是通知的 read，
+ * 意见管理页读的是 opinion.status，只改一边会导致红点永远清不掉。
+ */
 export function markOpinionHandled(id: string): void {
-  const list = safeParse<Opinion>(localStorage.getItem(OPINIONS_KEY), [])
+  const opinions = safeParse<Opinion>(localStorage.getItem(OPINIONS_KEY), [])
+  const opinion = opinions.find((o) => o.id === id)
   persist(
     OPINIONS_KEY,
-    list.map((o) => (o.id === id ? { ...o, status: 1 } : o)),
+    opinions.map((o) => (o.id === id ? { ...o, status: 1 } : o)),
+  )
+  const list = loadMessages()
+  persist(
+    MESSAGES_KEY,
+    list.map((m) => {
+      if (m.kind !== 'opinion' || m.read) return m
+      const matched = m.opinionId
+        ? m.opinionId === id
+        : !!opinion && m.from === opinion.userName && m.createdAt === opinion.createdAt
+      return matched ? { ...m, read: true } : m
+    }),
+  )
+}
+
+/** 管理员一键处理全部意见：意见状态与通知红点同步清空 */
+export function markAllOpinionsHandled(): void {
+  const opinions = safeParse<Opinion>(localStorage.getItem(OPINIONS_KEY), [])
+  persist(
+    OPINIONS_KEY,
+    opinions.map((o) => ({ ...o, status: 1 })),
+  )
+  persist(
+    MESSAGES_KEY,
+    loadMessages().map((m) => (m.kind === 'opinion' ? { ...m, read: true } : m)),
   )
 }

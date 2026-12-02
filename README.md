@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="boardgame-ui/src/assets/logo-wordmark.png" width="280" alt="DiceGo" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="boardgame-ui/src/assets/logo-dicego-light.png">
+    <img src="boardgame-ui/src/assets/logo-dicego-transparent.png" width="280" alt="DiceGo" />
+  </picture>
 </p>
 
 <h1 align="center">DiceGo · 线上桌游对战平台</h1>

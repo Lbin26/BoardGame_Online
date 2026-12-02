@@ -560,6 +560,13 @@ onUnmounted(() => {
                 </span>
               </li>
             </ul>
+            <button
+              type="button"
+              class="record-all-link"
+              @click="router.push('/profile?view=matches')"
+            >
+              查看所有比赛记录 →
+            </button>
           </div>
         </section>
 
@@ -1220,6 +1227,21 @@ input[type='text'] {
   white-space: nowrap;
 }
 .rec-result.win { color: #4f9d69; font-weight: 700; }
+.record-all-link {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 0 4px;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.record-all-link:hover { text-decoration: underline; }
 .panel-empty {
   padding: 28px 0;
   text-align: center;

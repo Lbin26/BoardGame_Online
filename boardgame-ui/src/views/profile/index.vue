@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
-import { getRecentMatches, type RecentMatch } from '@/api/match'
+import { getAllMatches, getRecentMatches, type RecentMatch } from '@/api/match'
 import { updateProfile, uploadAvatar } from '@/api/user'
 import type { UpdateProfileBody } from '@/api/user'
 import { ZONES } from '@/constants/catalog'
@@ -121,6 +121,51 @@ async function loadRecent(): Promise<void> {
   }
 }
 
+// ---- 全部战局（分页） ----
+
+const allMatches = ref<RecentMatch[]>([])
+const allTotal = ref(0)
+const allPage = ref(1)
+const allPageSize = ref(10)
+const allLoading = ref(false)
+const allCardRef = ref<HTMLElement | null>(null)
+
+async function loadAll(): Promise<void> {
+  allLoading.value = true
+  try {
+    const data = await getAllMatches(allPage.value, allPageSize.value)
+    allMatches.value = data.success ? (data.matches ?? []) : []
+    allTotal.value = data.success ? (data.total ?? 0) : 0
+  } catch {
+    allMatches.value = []
+    allTotal.value = 0
+  } finally {
+    allLoading.value = false
+  }
+}
+
+function onAllPageChange(page: number): void {
+  allPage.value = page
+  void loadAll()
+}
+
+function onAllSizeChange(size: number): void {
+  allPage.value = 1
+  allPageSize.value = size
+  void loadAll()
+}
+
+/** 起止时间差 → 分钟数；时间缺失或非法时显示占位符 */
+function matchDuration(match: RecentMatch): string {
+  if (!match.startTime || !match.endTime) return '—'
+  const minutes = Math.round(
+    (new Date(match.endTime).getTime() - new Date(match.startTime).getTime()) / 60_000,
+  )
+  if (!Number.isFinite(minutes) || minutes < 1) return '—'
+  if (minutes < 60) return `${minutes} 分`
+  return `${Math.floor(minutes / 60)} 时 ${minutes % 60} 分`
+}
+
 /** game_code → 中文名（未登记的游戏回退原编码） */
 function gameName(code: string): string {
   return adapterByGameCode(code)?.label ?? code
@@ -151,6 +196,11 @@ onMounted(() => {
       .filter((s) => s.length > 0)
   }
   void loadRecent()
+  void loadAll()
+  // 首页「查看所有比赛记录」跳转过来时，直接定位到全部战局
+  if (new URLSearchParams(window.location.search).get('view') === 'matches') {
+    void nextTick(() => allCardRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 })
 
 /** 提交：把分区 key 数组拼成逗号分隔字符串，一次 PUT 写回后端 */
@@ -299,6 +349,55 @@ async function handleSubmit(): Promise<void> {
         </li>
       </ul>
     </el-card>
+
+    <el-card ref="allCardRef" class="profile-card all-card">
+      <template #header>
+        <div class="profile-head">
+          <h2 class="profile-title">全部战局 <small>共 {{ allTotal }} 场</small></h2>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="allLoading" @click="loadAll">
+            {{ allLoading ? '加载中…' : '刷新' }}
+          </button>
+        </div>
+      </template>
+
+      <el-table v-loading="allLoading" :data="allMatches" border stripe size="small" empty-text="还没有对局记录，去大厅开一局吧">
+        <el-table-column label="游戏" min-width="150">
+          <template #default="{ row }">{{ gameName(row.gameCode) }}</template>
+        </el-table-column>
+        <el-table-column label="结果" width="110">
+          <template #default="{ row }">
+            <span class="recent-result" :class="{ win: row.status === '2' && row.win }">
+              {{ resultText(row) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="seatNo" label="座位" width="80" />
+        <el-table-column prop="rankNo" label="名次" width="80" />
+        <el-table-column prop="score" label="得分" width="90" />
+        <el-table-column label="人数" width="80">
+          <template #default="{ row }">{{ row.playerCount }} 人</template>
+        </el-table-column>
+        <el-table-column label="时长" width="100">
+          <template #default="{ row }">{{ matchDuration(row) }}</template>
+        </el-table-column>
+        <el-table-column label="开始时间" min-width="130">
+          <template #default="{ row }">{{ formatTime(row.startTime) }}</template>
+        </el-table-column>
+      </el-table>
+
+      <div class="all-pager">
+        <el-pagination
+          v-model:current-page="allPage"
+          v-model:page-size="allPageSize"
+          :total="allTotal"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next"
+          background
+          @current-change="onAllPageChange"
+          @size-change="onAllSizeChange"
+        />
+      </div>
+    </el-card>
   </div>
 </template>
 
@@ -321,6 +420,23 @@ async function handleSubmit(): Promise<void> {
 
 .profile-card {
   width: min(560px, 100%);
+}
+
+.all-card {
+  width: min(960px, 100%);
+}
+
+.all-card .profile-title small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.all-pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
 }
 
 .profile-head {

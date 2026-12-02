@@ -41,8 +41,38 @@ public class GameMatchHistoryService {
                 .eq(GameMatchPlayerEntity::getDelFlag, "0")
                 .orderByDesc(GameMatchPlayerEntity::getId)
                 .last("limit " + size));
-        if (rows.isEmpty()) return List.of();
+        return assemble(rows);
+    }
 
+    /** 玩家参与的对局总数（个人页「全部战局」分页用） */
+    public long count(Long userId) {
+        if (userId == null || userId <= 0) return 0L;
+        return matchPlayerMapper.selectCount(new LambdaQueryWrapper<GameMatchPlayerEntity>()
+            .eq(GameMatchPlayerEntity::getUserId, userId)
+            .eq(GameMatchPlayerEntity::getDelFlag, "0"));
+    }
+
+    /**
+     * 玩家参与的对局分页：按 game_match_player.id 倒序（雪花 ID 递增 ≈ 时间倒序），
+     * 已逻辑删除的对局仍然跳过，与 recent() 口径一致。
+     */
+    public List<GameMatchRecentVO> page(Long userId, int pageNum, int pageSize) {
+        if (userId == null || userId <= 0) return List.of();
+        int size = clampLimit(pageSize);
+        int page = Math.max(1, pageNum);
+        long offset = (long) (page - 1) * size;
+        List<GameMatchPlayerEntity> rows = matchPlayerMapper.selectList(
+            new LambdaQueryWrapper<GameMatchPlayerEntity>()
+                .eq(GameMatchPlayerEntity::getUserId, userId)
+                .eq(GameMatchPlayerEntity::getDelFlag, "0")
+                .orderByDesc(GameMatchPlayerEntity::getId)
+                .last("limit " + size + " offset " + offset));
+        return assemble(rows);
+    }
+
+    /** player 行 + match 主体 → 对外 VO；对局已被清理时跳过 */
+    private List<GameMatchRecentVO> assemble(List<GameMatchPlayerEntity> rows) {
+        if (rows.isEmpty()) return List.of();
         List<Long> matchIds = rows.stream().map(GameMatchPlayerEntity::getMatchId).distinct().toList();
         Map<Long, GameMatchEntity> matches = new HashMap<>();
         for (GameMatchEntity match : matchMapper.selectList(new LambdaQueryWrapper<GameMatchEntity>()
@@ -71,7 +101,7 @@ public class GameMatchHistoryService {
     }
 
     /** 条数收敛到 [1, MAX_LIMIT]，避免前端传 0/负数/大数 */
-    static int clampLimit(int limit) {
+    public static int clampLimit(int limit) {
         return Math.min(Math.max(limit, 1), MAX_LIMIT);
     }
 }

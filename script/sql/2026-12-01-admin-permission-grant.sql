@@ -18,10 +18,11 @@ SET @super_role_id = (
 
 -- 1. 给 superadmin 角色授予全部在用菜单与按钮权限。
 --    效果等价于框架内置超管的 *:*:*，且以后新加到该角色下的账号自动继承。
+--    sys_menu 没有 del_flag 列，用 status='0' 过滤停用菜单。
 INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT @super_role_id, m.menu_id
   FROM sys_menu m
- WHERE m.del_flag = '0'
+ WHERE m.status = '0'
    AND NOT EXISTS (
        SELECT 1 FROM sys_role_menu rm
         WHERE rm.role_id = @super_role_id

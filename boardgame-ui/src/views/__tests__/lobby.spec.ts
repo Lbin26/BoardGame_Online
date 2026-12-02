@@ -827,3 +827,15 @@ describe('大厅房间层桌游介绍区', () => {
     expect(hero.find('.hero-story').text()).toContain('楚河汉界')
   })
 })
+
+describe('lobby record entry', () => {
+  it('「查看所有比赛记录」跳转到个人页全部战局', async () => {
+    const wrapper = mountLobby()
+    await flushPromises()
+    const link = wrapper.find('.record-all-link')
+    expect(link.exists()).toBe(true)
+    expect(link.text()).toContain('查看所有比赛记录')
+    await link.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith('/profile?view=matches')
+  })
+})

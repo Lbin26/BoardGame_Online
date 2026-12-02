@@ -38,4 +38,25 @@ public class GameMatchHistoryController {
         result.put("matches", matches);
         return result;
     }
+
+    /** 个人页「全部战局」：分页查询，userId 同样只从 token 取 */
+    @GetMapping("/page")
+    public Map<String, Object> page(@RequestParam(defaultValue = "1") int pageNum,
+                                    @RequestParam(defaultValue = "10") int pageSize) {
+        Map<String, Object> result = new HashMap<>();
+        if (!LoginHelper.isLogin()) {
+            result.put("success", false);
+            result.put("error", "请先登录");
+            return result;
+        }
+        Long userId = LoginHelper.getUserId();
+        int size = GameMatchHistoryService.clampLimit(pageSize);
+        int page = Math.max(1, pageNum);
+        result.put("success", true);
+        result.put("total", historyService.count(userId));
+        result.put("pageNum", page);
+        result.put("pageSize", size);
+        result.put("matches", historyService.page(userId, page, size));
+        return result;
+    }
 }

@@ -1,9 +1,15 @@
 package org.dromara.web.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import org.dromara.web.domain.vo.AdminDailyCountVO;
 import org.dromara.web.domain.vo.AdminGameStatsVO;
+import org.dromara.web.domain.vo.AdminPlayerGameStatVO;
+import org.dromara.web.domain.vo.AdminPlayerMatchVO;
+import org.dromara.web.domain.vo.AdminPlayerOptionVO;
+import org.dromara.web.domain.vo.AdminPlayerStatsVO;
 
 import java.util.List;
 
@@ -62,4 +68,79 @@ public interface DicegoAdminMapper {
          order by g.sort_no asc, g.id asc
         """)
     List<AdminGameStatsVO> selectGameStats();
+
+    /** 管理员切换游戏上线状态；返回受影响行数 */
+    @Update("""
+        update game_definition
+           set playable = #{playable}, update_time = now()
+         where game_code = #{gameCode} and del_flag = '0'
+        """)
+    int updateGamePlayable(@Param("gameCode") String gameCode, @Param("playable") String playable);
+
+    /** 玩家搜索（账号 / 昵称 / 用户ID），最多 20 条 */
+    @Select("""
+        select user_id as userId, user_name as userName, nick_name as nickName
+          from sys_user
+         where del_flag = '0'
+           and (user_name like concat('%', #{keyword}, '%')
+                or nick_name like concat('%', #{keyword}, '%')
+                or cast(user_id as char) like concat('%', #{keyword}, '%'))
+         order by user_id desc
+         limit 20
+        """)
+    List<AdminPlayerOptionVO> searchPlayers(@Param("keyword") String keyword);
+
+    /** 指定玩家的对局总览 */
+    @Select("""
+        select count(mp.id) as totalMatches,
+               sum(case when mp.win_flag = '1' then 1 else 0 end) as wins,
+               round(100.0 * sum(case when mp.win_flag = '1' then 1 else 0 end)
+                     / nullif(count(mp.id), 0), 1) as winRate,
+               round(avg(case when mp.rank_no > 0 then mp.rank_no end), 1) as avgRank,
+               sum(case when mp.final_score is null then 0 else mp.final_score end) as totalScore,
+               max(m.start_time) as lastPlayAt
+          from game_match_player mp
+          join game_match m on m.id = mp.match_id and m.del_flag = '0'
+         where mp.user_id = #{userId} and mp.del_flag = '0'
+        """)
+    AdminPlayerStatsVO selectPlayerSummary(@Param("userId") Long userId);
+
+    /** 指定玩家的分游戏统计 */
+    @Select("""
+        select m.game_code as gameCode,
+               coalesce(g.game_name, m.game_code) as gameName,
+               count(mp.id) as matches,
+               sum(case when mp.win_flag = '1' then 1 else 0 end) as wins,
+               round(100.0 * sum(case when mp.win_flag = '1' then 1 else 0 end)
+                     / nullif(count(mp.id), 0), 1) as winRate,
+               round(avg(case when mp.rank_no > 0 then mp.rank_no end), 1) as avgRank,
+               max(m.start_time) as lastPlayAt
+          from game_match_player mp
+          join game_match m on m.id = mp.match_id and m.del_flag = '0'
+          left join game_definition g on g.game_code = m.game_code and g.del_flag = '0'
+         where mp.user_id = #{userId} and mp.del_flag = '0'
+         group by m.game_code, g.game_name
+         order by matches desc
+        """)
+    List<AdminPlayerGameStatVO> selectPlayerGameStats(@Param("userId") Long userId);
+
+    /** 指定玩家最近 20 场对局 */
+    @Select("""
+        select m.match_no as matchNo,
+               m.game_code as gameCode,
+               m.player_count as playerCount,
+               mp.seat_no as seatNo,
+               mp.rank_no as rankNo,
+               mp.final_score as score,
+               mp.win_flag = '1' as win,
+               m.match_status as status,
+               m.start_time as startTime,
+               m.end_time as endTime
+          from game_match_player mp
+          join game_match m on m.id = mp.match_id and m.del_flag = '0'
+         where mp.user_id = #{userId} and mp.del_flag = '0'
+         order by mp.id desc
+         limit 20
+        """)
+    List<AdminPlayerMatchVO> selectPlayerMatches(@Param("userId") Long userId);
 }

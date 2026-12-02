@@ -16,21 +16,30 @@ import org.dromara.game.common.match.mapper.GameMatchMapper;
 import org.dromara.game.common.room.GameRoom;
 import org.dromara.game.common.room.GameRoomManager;
 import org.dromara.system.api.model.LoginUser;
+import org.dromara.system.domain.bo.SysRoleBo;
 import org.dromara.system.domain.bo.SysUserBo;
+import org.dromara.system.domain.vo.SysRoleVo;
 import org.dromara.system.domain.vo.SysUserVo;
 import org.dromara.system.mapper.SysUserMapper;
+import org.dromara.system.service.ISysRoleService;
 import org.dromara.system.service.ISysUserService;
 import org.dromara.web.domain.vo.AdminDailyCountVO;
 import org.dromara.web.domain.vo.AdminGameStatsVO;
 import org.dromara.web.domain.vo.AdminOverviewVO;
+import org.dromara.web.domain.vo.AdminPlayerGameStatVO;
+import org.dromara.web.domain.vo.AdminPlayerMatchVO;
+import org.dromara.web.domain.vo.AdminPlayerOptionVO;
+import org.dromara.web.domain.vo.AdminPlayerStatsVO;
 import org.dromara.web.domain.vo.AdminRoomVO;
 import org.dromara.web.mapper.DicegoAdminMapper;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
@@ -74,6 +83,7 @@ public class DicegoAdminController {
     private final DicegoAdminMapper adminMapper;
     private final SysUserMapper userMapper;
     private final ISysUserService sysUserService;
+    private final ISysRoleService sysRoleService;
     private final GameMatchMapper matchMapper;
     private final OnlineController onlineController;
     private final Map<String, GameRoomManager<?>> roomManagers;
@@ -145,6 +155,62 @@ public class DicegoAdminController {
         return R.ok(stats);
     }
 
+    /**
+     * 切换游戏上线状态：只改 game_definition.playable，不动 del_flag / status。
+     * 前端大厅目录每次加载都读这张表，下线的游戏立即从目录消失。
+     */
+    @PutMapping("/games/{gameCode}/playable")
+    public R<Void> setGamePlayable(@PathVariable String gameCode, @RequestParam Integer playable) {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        if (playable == null || (playable != 0 && playable != 1)) {
+            return R.fail("上线状态只能是 0 或 1");
+        }
+        if (adminMapper.updateGamePlayable(gameCode, String.valueOf(playable)) == 0) {
+            return R.fail("游戏不存在或状态未变更");
+        }
+        log.info("管理员{}游戏: gameCode={}, operator={}", playable == 1 ? "上线" : "下线",
+            gameCode, LoginHelper.getUsername());
+        return R.ok();
+    }
+
+    /** 关闭某款游戏的全部内存房间（等同于逐个解散，会广播 ROOM_CLOSED 并断连） */
+    @PostMapping("/games/{gameCode}/rooms/close")
+    public R<Integer> closeGameRooms(@PathVariable String gameCode) {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        GameRoomManager<?> manager = roomManagerByGameCode(gameCode);
+        if (manager == null) {
+            return R.fail("该游戏没有房间管理器");
+        }
+        int closed = 0;
+        for (String roomId : manager.listRoomIds()) {
+            if (manager.closeRoom(roomId, "管理员关闭")) {
+                closed++;
+            }
+        }
+        log.info("管理员关闭游戏房间: gameCode={}, count={}, operator={}", gameCode, closed,
+            LoginHelper.getUsername());
+        return R.ok(closed);
+    }
+
+    /** 关闭单个房间：gameCode 用于定位管理器，避免不同游戏房间号撞车 */
+    @PostMapping("/rooms/{gameCode}/{roomId}/close")
+    public R<Void> closeRoom(@PathVariable String gameCode, @PathVariable String roomId) {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        GameRoomManager<?> manager = roomManagerByGameCode(gameCode);
+        if (manager == null || !manager.closeRoom(roomId, "管理员关闭")) {
+            return R.fail("房间不存在或已被关闭");
+        }
+        log.info("管理员关闭房间: gameCode={}, roomId={}, operator={}", gameCode, roomId,
+            LoginHelper.getUsername());
+        return R.ok();
+    }
+
     /** 实时房间列表（内存对象，重启后清空） */
     @GetMapping("/rooms")
     public R<List<AdminRoomVO>> rooms() {
@@ -191,6 +257,61 @@ public class DicegoAdminController {
             return R.fail(403, "仅平台超级管理员可访问");
         }
         return R.ok(DataPermissionHelper.ignore(() -> sysUserService.selectPageUserList(query, pageQuery)));
+    }
+
+    /** 用户详情：列表查询不返回角色，编辑身份前按此接口补齐角色 */
+    @GetMapping("/users/{userId}")
+    public R<SysUserVo> userDetail(@PathVariable Long userId) {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        SysUserVo user = sysUserService.selectUserById(userId);
+        return user == null ? R.fail("用户不存在") : R.ok(user);
+    }
+
+    /** 可分配的角色列表：业务超管没有 system:role:list 菜单权限，走后台专用接口 */
+    @GetMapping("/roles")
+    public R<List<SysRoleVo>> roles() {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        return R.ok(sysRoleService.selectRoleList(new SysRoleBo()));
+    }
+
+    /** 玩家搜索：账号 / 昵称 / 用户ID 模糊匹配，供「游玩数据」选择特定玩家 */
+    @GetMapping("/players/search")
+    public R<List<AdminPlayerOptionVO>> searchPlayers(@RequestParam String keyword) {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        String text = keyword == null ? "" : keyword.trim();
+        if (text.isEmpty()) {
+            return R.ok(List.of());
+        }
+        return R.ok(adminMapper.searchPlayers(text));
+    }
+
+    /** 指定玩家的游戏数据：总览 + 分游戏统计 + 最近对局 */
+    @GetMapping("/players/{userId}/stats")
+    public R<AdminPlayerStatsVO> playerStats(@PathVariable Long userId) {
+        if (!isSuperAdmin()) {
+            return R.fail(403, "仅平台超级管理员可访问");
+        }
+        SysUserVo user = sysUserService.selectUserById(userId);
+        if (user == null) {
+            return R.fail("玩家不存在");
+        }
+        AdminPlayerStatsVO stats = adminMapper.selectPlayerSummary(userId);
+        if (stats == null) {
+            stats = new AdminPlayerStatsVO();
+        }
+        stats.setUserId(user.getUserId());
+        stats.setUserName(user.getUserName());
+        stats.setNickName(user.getNickName());
+        stats.setRegisterTime(user.getCreateTime());
+        stats.setGames(adminMapper.selectPlayerGameStats(userId));
+        stats.setMatches(adminMapper.selectPlayerMatches(userId));
+        return R.ok(stats);
     }
 
     /**
@@ -311,6 +432,17 @@ public class DicegoAdminController {
             }
         });
         return counts;
+    }
+
+    /** 数据库 game_code → 对应游戏的房间管理器（BEAN_GAME_CODES 的反向查找） */
+    private GameRoomManager<?> roomManagerByGameCode(String gameCode) {
+        if (gameCode == null) return null;
+        for (Map.Entry<String, String> entry : BEAN_GAME_CODES.entrySet()) {
+            if (gameCode.equals(entry.getValue())) {
+                return roomManagers.get(entry.getKey());
+            }
+        }
+        return roomManagers.get(gameCode);
     }
 
     private GameRoom managerRoom(GameRoomManager<?> manager, String roomId) {

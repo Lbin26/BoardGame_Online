@@ -85,6 +85,61 @@ export interface AdminUserEditBody {
   roleIds: number[]
 }
 
+/** 可分配的角色（后台专用，不依赖 system:role:list 菜单权限） */
+export interface AdminRole {
+  roleId: number
+  roleName: string
+  roleKey: string
+}
+
+/** 玩家搜索下拉项 */
+export interface AdminPlayerOption {
+  userId: number
+  userName: string
+  nickName: string
+}
+
+/** 指定玩家在单款游戏上的数据 */
+export interface AdminPlayerGameStat {
+  gameCode: string
+  gameName: string
+  matches: number
+  wins: number
+  winRate: number | null
+  avgRank: number | null
+  lastPlayAt: string | null
+}
+
+/** 指定玩家的单场对局 */
+export interface AdminPlayerMatch {
+  matchNo: string
+  gameCode: string
+  playerCount: number
+  seatNo: number
+  rankNo: number
+  score: number
+  win: boolean
+  status: string
+  startTime: string | null
+  endTime: string | null
+}
+
+/** 指定玩家的数据总览 */
+export interface AdminPlayerStats {
+  userId: number
+  userName: string
+  nickName: string
+  registerTime: string | null
+  totalMatches: number
+  wins: number
+  winRate: number | null
+  avgRank: number | null
+  totalScore: number
+  lastPlayAt: string | null
+  games: AdminPlayerGameStat[]
+  matches: AdminPlayerMatch[]
+}
+
 /** RuoYi 分页信封 */
 export interface AdminPage<T> {
   total: number
@@ -125,4 +180,43 @@ export function updateAdminUser(body: AdminUserEditBody): Promise<void> {
 /** 管理员删除用户（可批量） */
 export function deleteAdminUsers(userIds: number[]): Promise<void> {
   return request.delete(`/api/dicego/admin/users/${userIds.join(',')}`)
+}
+
+/** 用户详情（含角色），编辑身份前补齐列表未返回的角色字段 */
+export function getAdminUserDetail(userId: number): Promise<AdminUser> {
+  return request.get(`/api/dicego/admin/users/${userId}`)
+}
+
+/** 后台可分配的角色列表 */
+export function getAdminRoles(): Promise<AdminRole[]> {
+  return request.get('/api/dicego/admin/roles')
+}
+
+/** 上线 / 下线游戏（只改 game_definition.playable） */
+export function setAdminGamePlayable(gameCode: string, playable: 0 | 1): Promise<void> {
+  return request.put(`/api/dicego/admin/games/${encodeURIComponent(gameCode)}/playable`, null, {
+    params: { playable },
+  })
+}
+
+/** 关闭指定游戏的全部房间，返回关闭数量 */
+export function closeAdminGameRooms(gameCode: string): Promise<number> {
+  return request.post(`/api/dicego/admin/games/${encodeURIComponent(gameCode)}/rooms/close`)
+}
+
+/** 关闭单个房间 */
+export function closeAdminRoom(gameCode: string, roomId: string): Promise<void> {
+  return request.post(
+    `/api/dicego/admin/rooms/${encodeURIComponent(gameCode)}/${encodeURIComponent(roomId)}/close`,
+  )
+}
+
+/** 搜索玩家（账号 / 昵称 / 用户ID） */
+export function searchAdminPlayers(keyword: string): Promise<AdminPlayerOption[]> {
+  return request.get('/api/dicego/admin/players/search', { params: { keyword } })
+}
+
+/** 指定玩家的游戏数据 */
+export function getAdminPlayerStats(userId: number): Promise<AdminPlayerStats> {
+  return request.get(`/api/dicego/admin/players/${userId}/stats`)
 }

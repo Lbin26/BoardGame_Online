@@ -159,6 +159,46 @@ describe('UNO 房间页', () => {
     expect(w.find('.uno-buttons .uno-catch').exists()).toBe(false)
   })
 
+  it('对手上排不再摆背面朝上的牌，牌数只在出牌流程上显示', async () => {
+    mocks.room.status = 'PLAYING'
+    const w = mountUno()
+    await flushPromises()
+    mocks.onMessage?.({ type: 'STATE_SYNC', payload: snapshot })
+    await nextTick()
+
+    expect(w.find('.opponents-row .card-back').exists()).toBe(false)
+    expect(w.find('.opponents-row').text()).toContain('alice')
+    expect(w.find('.flow-steps').text()).toContain('5 张')
+  })
+
+  it('牌桌下方有聊天与行动日志栏，消息和出牌事件都会入栏', async () => {
+    mocks.room.status = 'PLAYING'
+    const w = mountUno()
+    await flushPromises()
+
+    const panels = w.findAll('.bottom-panels > .panel')
+    expect(panels).toHaveLength(2)
+    expect(panels[0].text()).toContain('玩家聊天')
+    expect(panels[1].text()).toContain('行动日志')
+
+    mocks.onMessage?.({ type: 'CHAT', playerName: 'alice', payload: { text: '大家好' } })
+    mocks.onMessage?.({
+      type: 'CARD_PLAYED',
+      playerName: 'alice',
+      payload: { playerName: 'alice', card: snapshot.topCard, effect: 'NONE' },
+    })
+    mocks.onMessage?.({ type: 'CARD_DRAWN', payload: { playerName: 'bob', count: 2 } })
+    await nextTick()
+
+    expect(w.find('.chat-box').text()).toContain('大家好')
+    expect(w.find('.event-list').text()).toContain('打出 红3')
+    expect(w.find('.event-list').text()).toContain('摸了 2 张牌')
+
+    await w.find('.chat-input input').setValue('轮到我了')
+    await w.find('.chat-send').trigger('click')
+    expect(mocks.send).toHaveBeenCalledWith({ type: 'CHAT', payload: { text: '轮到我了' } })
+  })
+
   it('反转后流程顺序、箭头与方向文案同步变化', async () => {
     mocks.room.status = 'PLAYING'
     const w = mountUno()
