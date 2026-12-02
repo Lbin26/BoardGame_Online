@@ -3,7 +3,7 @@ dicego:
   version: ${project.version}
   match:
     cleanup:
-      # 对局记录保留时长：超过此时长的对局由定时任务清理（默认 1 小时）
+      # 未收尾对局的超时阈值：创建超过此时长且状态仍为初始化/进行中的对局会被清理（默认 1 小时）；已结束对局不受影响
       max-age-hours: 1
 
 # 开发环境配置
@@ -139,6 +139,12 @@ security:
     # 王权投铸 WebSocket（REST 仍走 Bearer token）
     - /ws/dice-throne
     - /ws/dice-throne/**
+    # 飞行棋 WebSocket（REST 仍走 Bearer token）
+    - /ws/ludo
+    - /ws/ludo/**
+    # UNO WebSocket（REST 仍走 Bearer token）
+    - /ws/uno
+    - /ws/uno/**
     # 平台在线人数（只读统计，允许未登录查看）
     - /api/online
     # 游戏定义目录（大厅 NEW 图标所需，只读，允许未登录查看）

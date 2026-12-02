@@ -64,6 +64,20 @@ const mocks = vi.hoisted(() => ({
     standUp: vi.fn(),
     getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
   },
+  ludo: {
+    listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
+    createRoom: vi.fn(),
+    takeSeat: vi.fn(),
+    standUp: vi.fn(),
+    getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
+  },
+  uno: {
+    listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
+    createRoom: vi.fn(),
+    takeSeat: vi.fn(),
+    standUp: vi.fn(),
+    getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
+  },
   // 在线人数是装饰性信息：给默认成功实现，避免各 describe 挂载时产生未处理 rejection
   online: {
     getOnlineCount: vi.fn(async () => ({ success: true, onlineCount: 7 })),
@@ -105,6 +119,8 @@ vi.mock('@/api/magicalAthlete', () => mocks.ma)
 vi.mock('@/api/incanGold', () => mocks.incanGold)
 vi.mock('@/api/root', () => mocks.root)
 vi.mock('@/api/diceThrone', () => mocks.throne)
+vi.mock('@/api/ludo', () => mocks.ludo)
+vi.mock('@/api/uno', () => mocks.uno)
 vi.mock('@/api/online', () => mocks.online)
 vi.mock('@/composables/useSystemNotices', () => ({
   useSystemNotices: () => ({ ...mocks.notice, notices: ref(mocks.notice.notices) }),

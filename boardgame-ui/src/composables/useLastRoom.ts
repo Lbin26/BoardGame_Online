@@ -1,6 +1,6 @@
 /** 记住玩家"上次所在房间"，供大厅右下角一键返回（意外离开/刷新/直接跳大厅时保留） */
 
-export type LastRoomGame = 'splendor' | 'xiangqi' | 'halliGalli' | 'magicalAthlete' | 'incanGold' | 'root' | 'diceThrone'
+export type LastRoomGame = 'splendor' | 'xiangqi' | 'halliGalli' | 'magicalAthlete' | 'incanGold' | 'root' | 'diceThrone' | 'ludo' | 'uno'
 
 export interface LastRoomEntry {
   roomId: string
@@ -14,7 +14,7 @@ const STORAGE_KEY = 'dicego:lastRoom'
 
 function isGameKey(v: unknown): v is LastRoomGame {
   return (
-    v === 'splendor' || v === 'xiangqi' || v === 'halliGalli' || v === 'magicalAthlete' || v === 'incanGold' || v === 'root' || v === 'diceThrone'
+    v === 'splendor' || v === 'xiangqi' || v === 'halliGalli' || v === 'magicalAthlete' || v === 'incanGold' || v === 'root' || v === 'diceThrone' || v === 'ludo' || v === 'uno'
   )
 }
 

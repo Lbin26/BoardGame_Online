@@ -43,9 +43,9 @@ describe('GameList', () => {
     expect(cards).toHaveLength(GAMES.length)
 
     const posters = cards.filter((c) => c.classes().includes('has-poster'))
-    expect(posters).toHaveLength(8)
+    expect(posters).toHaveLength(10)
     const urls = posters.map((c) => c.attributes('style') ?? '')
-    for (const key of ['magicalAthlete', 'incanGold', 'splendor', 'diceThrone', 'halliGalli', 'avalon', 'brass', 'root']) {
+    for (const key of ['magicalAthlete', 'incanGold', 'splendor', 'diceThrone', 'halliGalli', 'avalon', 'brass', 'root', 'ludo', 'uno']) {
       expect(urls.some((u) => u.includes(`/posters/${key}.webp`))).toBe(true)
     }
     // 象棋等没有海报的游戏不铺背景

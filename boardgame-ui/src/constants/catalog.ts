@@ -17,6 +17,19 @@ export interface Game {
   story?: string
   players?: number
   mechanisms?: string[]
+  /** 卡片状态文案覆盖；不填时按 playable 显示「可玩 / 敬请期待」 */
+  statusText?: string
+}
+
+/**
+ * 施工中游戏：一律不可进入，且卡片标记「施工中」。
+ * 即使后端 game_definition 仍返回 playable=1，也会在映射层强制下线，
+ * 避免数据库迁移延迟导致用户点进半成品板块。
+ */
+export const UNDER_CONSTRUCTION_KEYS = new Set(['root'])
+
+export function isUnderConstruction(gameKey: unknown): boolean {
+  return typeof gameKey === 'string' && UNDER_CONSTRUCTION_KEYS.has(gameKey)
 }
 
 /**
@@ -129,11 +142,32 @@ export const GAMES: Game[] = [
     mechanisms: ['网络构建', '经济/资源管理', '手牌管理（轻卡驱）'],
   },
   {
+    key: 'ludo',
+    name: '飞行棋 Ludo',
+    zone: 'family',
+    playable: true,
+    desc: '掷骰起飞 · 撞子竞速 · 2-4 人',
+    story: '四色棋子从机场起飞，沿航线奔向终点。掷出六点才能起飞，踩中对手就把它送回机场，最先让四枚棋子全部抵达的人称霸棋盘。',
+    players: 4,
+    mechanisms: ['掷骰', '竞速', '撞子'],
+  },
+  {
+    key: 'uno',
+    name: 'UNO',
+    zone: 'party',
+    playable: true,
+    desc: '颜色数字 · 功能牌 · 2-6 人',
+    story: '按颜色或数字跟牌，跳过、反转、抽二打乱节奏。出完手牌前别忘了喊一声 UNO——否则被抓到就要罚抽两张。',
+    players: 6,
+    mechanisms: ['颜色匹配', '手牌管理', '反应'],
+  },
+  {
     key: 'root',
     name: '茂林源记 Root',
     zone: 'strategy',
-    playable: true,
-    desc: '森林夺权 · 不对称派系 · 2-4 人',
+    playable: false,
+    statusText: '施工中',
+    desc: '施工中 · 森林夺权 · 不对称派系 · 2-4 人',
     story: '猫侯爵的伐木场吞食森林，鹰王朝垂涎旧日的王座，林地联盟在树根间点燃反抗，流浪者在各方之间穿行。四股势力以完全不同的方式争夺同一片林地——谁先把自己的旗帜插满森林，谁就是这里新的律法。',
     players: 4,
     mechanisms: ['不对称派系', '长线布局', '资源运营', '领地控制'],
@@ -150,6 +184,8 @@ export const POSTER_GAME_KEYS = new Set([
   'avalon',
   'brass',
   'root',
+  'ludo',
+  'uno',
 ])
 
 /**

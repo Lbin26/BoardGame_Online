@@ -24,6 +24,8 @@
         <module>dicego-incangold</module>
         <module>dicego-root</module>
         <module>dicego-throne</module>
+        <module>dicego-ludo</module>
+        <module>dicego-uno</module>
     </modules>
 
 </project>

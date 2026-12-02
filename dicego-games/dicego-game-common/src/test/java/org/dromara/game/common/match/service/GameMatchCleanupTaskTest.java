@@ -15,6 +15,7 @@ import org.dromara.game.common.room.GameRoomManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -22,12 +23,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** 对局清理：超时对局与解散对局都逻辑删除（del_flag=1），仍在进行且房间存在的对局保留。 */
+/** 对局清理：超时未收尾对局与解散对局都逻辑删除（del_flag=1），已结束对局与房间仍在的进行中对局保留。 */
 @ExtendWith(MockitoExtension.class)
 class GameMatchCleanupTaskTest {
 
@@ -71,9 +73,9 @@ class GameMatchCleanupTaskTest {
     }
 
     @Test
-    void 超过一小时的对局连同子表被清理() {
-        GameMatchEntity stale = match(1L, "2", "ABC123", NOW.minusHours(2));
-        // 第一次 selectList：超时对局；第二次：未收尾对局
+    void 超过一小时且仍在进行的对局连同子表被清理() {
+        GameMatchEntity stale = match(1L, "1", "ABC123", NOW.minusHours(2));
+        // 第一次 selectList：超时未收尾对局；第二次：未收尾对局
         when(matchMapper.selectList(any())).thenReturn(List.of(stale), List.of());
 
         int removed = task(List.of(managerWithRooms())).cleanup(NOW, 1);
@@ -82,6 +84,33 @@ class GameMatchCleanupTaskTest {
         verify(matchPlayerMapper).update(any(), any(LambdaUpdateWrapper.class));
         verify(actionLogMapper).update(any(), any(LambdaUpdateWrapper.class));
         verify(matchMapper).update(any(), any(LambdaUpdateWrapper.class));
+    }
+
+    @Test
+    void 已结束的超时对局不被清理() {
+        // 查询按状态 + 超时过滤，已结束对局根本不会被查出（DB 侧返回空）
+        when(matchMapper.selectList(any())).thenReturn(List.of(), List.of());
+
+        int removed = task(List.of(managerWithRooms())).cleanup(NOW, 1);
+
+        assertEquals(0, removed);
+        verify(matchMapper, org.mockito.Mockito.never()).update(any(), any(LambdaUpdateWrapper.class));
+        verify(matchPlayerMapper, org.mockito.Mockito.never()).update(any(), any(LambdaUpdateWrapper.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 超时查询条件包含未收尾状态过滤() {
+        when(matchMapper.selectList(any())).thenReturn(List.of(), List.of());
+
+        task(List.of(managerWithRooms())).cleanup(NOW, 1);
+
+        ArgumentCaptor<LambdaQueryWrapper<GameMatchEntity>> captor =
+            ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(matchMapper, org.mockito.Mockito.times(2)).selectList(captor.capture());
+        String sqlSegment = captor.getAllValues().get(0).getSqlSegment();
+        assertTrue(sqlSegment.contains("match_status"), "超时查询必须带状态过滤: " + sqlSegment);
+        assertTrue(sqlSegment.toUpperCase().contains("IN"), "超时查询必须用 IN 限定未收尾状态: " + sqlSegment);
     }
 
     @Test

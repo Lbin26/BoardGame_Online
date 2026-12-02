@@ -51,4 +51,17 @@ describe('game definitions', () => {
     expect(games[1]).toMatchObject({ key: 'go', playable: false, desc: '敬请期待' })
     expect(toCatalogGames([])).toEqual([])
   })
+
+  it('施工中游戏即便后端返回 playable=1 也强制下线', () => {
+    const games = toCatalogGames([{
+      gameCode: 'root',
+      gameName: '茂林源记 Root',
+      zoneCode: 'strategy',
+      playable: true,
+      description: '森林夺权',
+      createTime: null,
+    }])
+    expect(games[0]).toMatchObject({ key: 'root', playable: false, statusText: '施工中' })
+    expect(games[0].desc).toContain('施工中')
+  })
 })

@@ -11,6 +11,8 @@ import * as magicalAthleteApi from '@/api/magicalAthlete'
 import * as incanGoldApi from '@/api/incanGold'
 import * as rootApi from '@/api/root'
 import * as diceThroneApi from '@/api/diceThrone'
+import * as ludoApi from '@/api/ludo'
+import * as unoApi from '@/api/uno'
 import type { LastRoomGame } from '@/composables/useLastRoom'
 
 /** 归一化房间摘要：不同游戏的房间 VO 形状不同，统一到这里 */
@@ -310,6 +312,88 @@ const rootAdapter: GameAdapter = {
   },
 }
 
+const ludoAdapter: GameAdapter = {
+  key: 'ludo',
+  gameCode: 'ludo',
+  label: '飞行棋 Ludo',
+  route: (roomId) => `/ludo/${roomId}`,
+  minPlayers: 2,
+  maxPlayers: 4,
+  capacities: [2, 3, 4],
+  defaultCapacity: 4,
+  async listRooms() {
+    const data = await ludoApi.listRooms()
+    return {
+      rooms: data.rooms.map((room) => ({
+        roomId: room.roomId,
+        hostName: room.hostName,
+        maxPlayers: room.maxPlayers,
+        seatedCount: room.seatedCount,
+        status: room.status,
+      })),
+      waitingCount: data.waitingCount,
+      playingCount: data.playingCount,
+    }
+  },
+  async probeRoom(roomId, playerName) {
+    const data = await ludoApi.getRoom(roomId, playerName)
+    if (!data.success || !data.room) return { success: false, error: data.error }
+    const room = data.room
+    return {
+      success: true,
+      status: room.status,
+      hostName: room.hostName,
+      maxPlayers: room.maxPlayers,
+      seatedCount: room.seats?.filter((seat) => !!seat.name).length ?? 0,
+    }
+  },
+  async createRoom(playerName, capacity) {
+    const data = await ludoApi.createRoom(playerName, capacity)
+    return { success: data.success && !!data.room, roomId: data.room?.roomId, error: data.error }
+  },
+}
+
+const unoAdapter: GameAdapter = {
+  key: 'uno',
+  gameCode: 'uno',
+  label: 'UNO',
+  route: (roomId) => `/uno/${roomId}`,
+  minPlayers: 2,
+  maxPlayers: 6,
+  capacities: [2, 3, 4, 5, 6],
+  defaultCapacity: 4,
+  async listRooms() {
+    const data = await unoApi.listRooms()
+    return {
+      rooms: data.rooms.map((room) => ({
+        roomId: room.roomId,
+        hostName: room.hostName,
+        maxPlayers: room.maxPlayers,
+        seatedCount: room.seatedCount,
+        status: room.status,
+      })),
+      waitingCount: data.waitingCount,
+      playingCount: data.playingCount,
+    }
+  },
+  async probeRoom(roomId, playerName) {
+    const data = await unoApi.getRoom(roomId, playerName)
+    if (!data.success || !data.room) return { success: false, error: data.error }
+    const room = data.room
+    return {
+      success: true,
+      status: room.status,
+      hostName: room.hostName,
+      maxPlayers: room.maxPlayers,
+      seatedCount: room.seats?.filter((seat) => !!seat.name).length ?? 0,
+    }
+  },
+  async createRoom(playerName, capacity) {
+    const data = await unoApi.createRoom(playerName, capacity)
+    return { success: data.success && !!data.room, roomId: data.room?.roomId, error: data.error }
+  },
+}
+
 export const GAME_ADAPTERS: Record<LastRoomGame, GameAdapter> = {
   xiangqi: xiangqiAdapter,
   splendor: splendorAdapter,
@@ -318,6 +402,8 @@ export const GAME_ADAPTERS: Record<LastRoomGame, GameAdapter> = {
   diceThrone: diceThroneAdapter,
   incanGold: incanGoldAdapter,
   root: rootAdapter,
+  ludo: ludoAdapter,
+  uno: unoAdapter,
 }
 
 /** 可在线对战的游戏（大厅房间层按此顺序探测房间号归属） */
@@ -329,6 +415,8 @@ export const PLAYABLE_ADAPTERS: GameAdapter[] = [
   diceThroneAdapter,
   incanGoldAdapter,
   rootAdapter,
+  ludoAdapter,
+  unoAdapter,
 ]
 
 export function adapterOf(key: unknown): GameAdapter | undefined {

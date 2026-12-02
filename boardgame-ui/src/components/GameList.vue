@@ -51,7 +51,7 @@ function entryStyle(game: Game, i: number): Record<string, string | number> {
         <span class="g-meta">
           <span v-if="game.players" class="g-players">{{ game.players }} 人</span>
           <span class="entry-badge" :class="game.playable ? 'badge-playable' : 'badge-soon'">
-            {{ game.playable ? '可玩' : '敬请期待' }}
+            {{ game.statusText ?? (game.playable ? '可玩' : '敬请期待') }}
           </span>
           <span
             v-if="findRuleBook(game.key)"

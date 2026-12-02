@@ -1,7 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import { pinia } from '@/store'
 import { useUserStore } from '@/store/user'
+import { hasAdminAccess } from '@/constants/admin'
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -62,15 +64,28 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/ludo/:roomId',
+      name: 'ludo',
+      component: () => import('@/views/ludo/index.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/uno/:roomId',
+      name: 'uno',
+      component: () => import('@/views/uno/index.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/root',
       name: 'rootBoard',
       component: () => import('@/views/root/index.vue'),
+      meta: { requiresAuth: true, underConstruction: true },
     },
     {
       path: '/root/:roomId',
       name: 'rootGame',
       component: () => import('@/views/rootGame/index.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, underConstruction: true },
     },
     {
       path: '/design',
@@ -84,16 +99,42 @@ export const router = createRouter({
       component: () => import('@/views/profile/index.vue'),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('@/views/admin/index.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
   ],
 })
 
 /** 全局路由守卫：校验登录态 */
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const userStore = useUserStore(pinia)
 
   // 需登录但未登录：重定向到登录页并携带回跳地址
   if (to.meta.requiresAuth && !userStore.isLogin) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  // 施工中游戏：展示板块与对战房一律禁止进入，避免旧书签/直接敲 URL 绕过卡片
+  if (to.meta.underConstruction) {
+    ElMessage.warning('茂林源记施工中，暂未开放')
+    return { path: '/lobby' }
+  }
+
+  // 后台入口：刷新页面时 roleGroup 不在 localStorage，先补拉个人资料再判定
+  if (to.meta.requiresAdmin && userStore.isLogin) {
+    if (!userStore.userInfo) {
+      try {
+        await userStore.fetchProfile()
+      } catch {
+        return { path: '/lobby' }
+      }
+    }
+    if (!hasAdminAccess(userStore.roleGroup, userStore.userInfo?.userId)) {
+      return { path: '/lobby' }
+    }
   }
 
   // 已登录访问登录/注册页：重定向大厅

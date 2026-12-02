@@ -153,6 +153,20 @@
             <version>${revision}</version>
         </dependency>
 
+        <!--  桌游对战模块：飞行棋（Ludo）  -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>dicego-ludo</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!--  桌游对战模块：UNO  -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>dicego-uno</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
         <!-- Spring Boot Admin 客户端 -->
         <dependency>
             <groupId>de.codecentric</groupId>

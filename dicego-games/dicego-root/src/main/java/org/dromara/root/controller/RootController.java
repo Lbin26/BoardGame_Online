@@ -36,6 +36,9 @@ public class RootController {
 
     private static final int DEFAULT_MAX_PLAYERS = 4;
 
+    /** 施工中开关：true 时拒绝一切建房与入座，前端同步标记「施工中」。完工后改回 false 即可。 */
+    private static final boolean UNDER_CONSTRUCTION = true;
+
     private final GameRoomManager<RootRoom> roomManager;
     private final RootWebSocketHandler webSocketHandler;
     private final RootMatchRecorder matchRecorder;
@@ -43,6 +46,11 @@ public class RootController {
     @PostMapping("/rooms")
     public Map<String, Object> createRoom(@RequestBody CreateRoomBO bo, HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        if (UNDER_CONSTRUCTION) {
+            result.put("success", false);
+            result.put("error", "茂林源记施工中，暂未开放");
+            return result;
+        }
         if (bo.getPlayerName() == null || bo.getPlayerName().isBlank()) {
             result.put("success", false);
             result.put("error", "玩家名不能为空");
@@ -67,6 +75,11 @@ public class RootController {
     public Map<String, Object> takeSeat(@PathVariable String roomId, @RequestBody RootSeatBO bo,
                                         HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        if (UNDER_CONSTRUCTION) {
+            result.put("success", false);
+            result.put("error", "茂林源记施工中，暂未开放");
+            return result;
+        }
         RootRoom room = roomManager.getRoom(roomId);
         if (room == null) {
             result.put("success", false);

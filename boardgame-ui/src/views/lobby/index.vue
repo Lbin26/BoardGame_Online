@@ -19,8 +19,10 @@ import {
   gamesInZone,
   resolveLevel,
   boardRouteOf,
+  isUnderConstruction,
 } from '@/constants/catalog'
 import { findRuleBook } from '@/constants/rules'
+import { hasAdminAccess } from '@/constants/admin'
 import ZoneGrid from '@/components/ZoneGrid.vue'
 import GameList from '@/components/GameList.vue'
 import BackToRoom from '@/components/BackToRoom.vue'
@@ -231,6 +233,9 @@ const avatarChar = computed(() => {
 /** 有上传头像时显示图片，否则回退首字母 */
 const avatarUrl = computed(() => userStore.userInfo?.avatarUrl || '')
 
+/** 仅超级管理员显示后台入口（与后端双口径校验一致） */
+const isAdmin = computed(() => hasAdminAccess(userStore.roleGroup, userStore.userInfo?.userId))
+
 /** 状态归一化 + 中文映射（与 demo 的 statusText 一致） */
 function statusText(status: string): string {
   const s = status.toLowerCase()
@@ -336,8 +341,9 @@ function goDesign(): void {
   router.push('/design')
 }
 
-/** 进入不可对战游戏的展示板块（美术/规则预留位） */
+/** 进入不可对战游戏的展示板块（美术/规则预留位）；施工中游戏禁止跳转 */
 function openBoard(gameKey: string): void {
+  if (isUnderConstruction(gameKey)) return
   const route = boardRouteOf(gameKey)
   if (route) router.push(route)
 }
@@ -424,6 +430,15 @@ onUnmounted(() => {
           人
         </span>
         <div class="lobby-top-actions">
+          <button
+            v-if="isAdmin"
+            type="button"
+            class="btn btn-ghost btn-sm"
+            title="管理员控制台"
+            @click="router.push('/admin')"
+          >
+            管理后台
+          </button>
           <MessageCenter />
           <button
             type="button"

@@ -1,5 +1,6 @@
 import { rawRequest } from '@/utils/request'
 import type { Game } from '@/constants/catalog'
+import { isUnderConstruction } from '@/constants/catalog'
 import { gameCodeToKey } from '@/utils/newGames'
 
 /** 游戏定义（后端 game_definition 表，只读） */
@@ -34,16 +35,22 @@ export function toCatalogGames(definitions: GameDefinition[] | undefined): Game[
   if (!definitions?.length) return []
   return definitions
     .filter((d) => !!d.gameCode && !!d.zoneCode)
-    .map((d) => ({
-      key: gameCodeToKey(d.gameCode),
-      name: d.gameName,
-      zone: d.zoneCode ?? '',
-      playable: d.playable === true,
-      desc: d.description ?? (d.playable ? '' : '敬请期待'),
-      story: d.story || undefined,
-      players: d.maxPlayers ?? undefined,
-      mechanisms: d.mechanisms
-        ? d.mechanisms.split(',').map((m) => m.trim()).filter(Boolean)
-        : undefined,
-    }))
+    .map((d) => {
+      const key = gameCodeToKey(d.gameCode)
+      const construction = isUnderConstruction(key)
+      return {
+        key,
+        name: d.gameName,
+        zone: d.zoneCode ?? '',
+        // 施工中游戏强制下线：不信任后端 playable，避免半成品入口被打开
+        playable: !construction && d.playable === true,
+        statusText: construction ? '施工中' : undefined,
+        desc: construction ? '施工中 · 暂未开放' : (d.description ?? (d.playable ? '' : '敬请期待')),
+        story: d.story || undefined,
+        players: d.maxPlayers ?? undefined,
+        mechanisms: d.mechanisms
+          ? d.mechanisms.split(',').map((m) => m.trim()).filter(Boolean)
+          : undefined,
+      }
+    })
 }

@@ -53,13 +53,22 @@ public class SysPermissionServiceImpl implements ISysPermissionService, Permissi
     @Override
     public Set<String> getMenuPermission(Long userId) {
         Set<String> perms = new HashSet<>();
-        // 管理员拥有所有权限
-        if (LoginHelper.isSuperAdmin(userId)) {
+        // 框架内置 admin 与数据库 superadmin 角色的账号均拥有全部权限
+        if (LoginHelper.isSuperAdmin(userId) || hasSuperadminRole(userId)) {
             perms.add("*:*:*");
         } else {
             perms.addAll(menuService.selectMenuPermsByUserId(userId));
         }
         return perms;
+    }
+
+    /**
+     * 是否为数据库层面的超级管理员（role_key = superadmin）。
+     * 与 DicegoAdminController、前端 hasAdminAccess 使用同一口径。
+     */
+    private boolean hasSuperadminRole(Long userId) {
+        return userId != null
+            && roleService.selectRolePermissionByUserId(userId).contains(SystemConstants.SUPER_ADMIN_ROLE_KEY);
     }
 
     /**

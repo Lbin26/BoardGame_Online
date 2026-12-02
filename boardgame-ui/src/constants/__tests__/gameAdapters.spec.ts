@@ -24,7 +24,7 @@ describe('game adapters registry', () => {
   })
 
   it('可玩桌游都注册了路由与容量范围', () => {
-    expect(PLAYABLE_ADAPTERS.map((a) => a.key)).toEqual(['xiangqi', 'splendor', 'halliGalli', 'magicalAthlete', 'diceThrone', 'incanGold', 'root'])
+    expect(PLAYABLE_ADAPTERS.map((a) => a.key)).toEqual(['xiangqi', 'splendor', 'halliGalli', 'magicalAthlete', 'diceThrone', 'incanGold', 'root', 'ludo', 'uno'])
     expect(adapterOf('halliGalli')!.route('ABC123')).toBe('/halli-galli/ABC123')
     expect(adapterOf('magicalAthlete')!.route('ABC123')).toBe('/magical-athlete/ABC123')
     expect(adapterOf('diceThrone')!.route('ABC123')).toBe('/dice-throne/ABC123')
@@ -34,6 +34,10 @@ describe('game adapters registry', () => {
     expect(adapterOf('halliGalli')!.capacities).toEqual([2, 3, 4, 5, 6])
     expect(adapterOf('magicalAthlete')!.capacities).toEqual([2, 3, 4, 5, 6])
     expect(adapterOf('root')!.capacities).toEqual([2, 3, 4])
+    expect(adapterOf('ludo')!.route('ABC123')).toBe('/ludo/ABC123')
+    expect(adapterOf('ludo')!.capacities).toEqual([2, 3, 4])
+    expect(adapterOf('uno')!.route('ABC123')).toBe('/uno/ABC123')
+    expect(adapterOf('uno')!.capacities).toEqual([2, 3, 4, 5, 6])
     expect(adapterOf('unknown')).toBeUndefined()
   })
 

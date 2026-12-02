@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  *
  * <p>两类记录会被清掉：
  * <ol>
- *   <li>创建时间超过 1 小时的对局（无论状态，含已结束的历史）；</li>
+ *   <li>创建超过配置时长、且状态仍为初始化/进行中的对局；已结束与异常中止的对局永不因超时被清；</li>
  *   <li>解散/ abandoned 的对局：状态为初始化/进行中，但其内存房间已不存在。</li>
  * </ol>
  * 清理采用逻辑删除（del_flag=1）：三张表都只标记，不物理删除，
@@ -103,10 +103,12 @@ public class GameMatchCleanupTask {
     int cleanup(LocalDateTime now, int ageHours) {
         LocalDateTime cutoff = now.minusHours(Math.max(1, ageHours));
 
-        // 1) 超过保留时长的对局（只查未删除的，避免重复清理）
+        // 1) 超时且仍未收尾的对局（只查未删除的，避免重复清理）
+        // 已结束(2) / 异常中止(3) 属于历史战绩，不因超时被清理
         List<Long> staleIds = matchMapper.selectList(new LambdaQueryWrapper<GameMatchEntity>()
                 .select(GameMatchEntity::getId)
                 .eq(GameMatchEntity::getDelFlag, "0")
+                .in(GameMatchEntity::getMatchStatus, UNFINISHED_STATUS)
                 .lt(GameMatchEntity::getCreateTime, cutoff))
             .stream().map(GameMatchEntity::getId).toList();
 
