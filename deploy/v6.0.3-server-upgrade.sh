@@ -73,7 +73,7 @@ done
 systemctl is-active --quiet dicego || die "服务未启动：journalctl -u dicego -n 100"
 [ "$READY" -eq 1 ] || echo "[WARN] 健康检查未返回 200，请手动确认"
 
-echo "--- 游戏目录（ludo / uno 应为可玩，root 施工中）---"
+echo "--- 游戏目录（ludo / uno / root 均应为可玩）---"
 mysql -u "$DB_USER" boardgame_online -e \
   "SELECT game_code,playable,description FROM game_definition WHERE game_code IN ('root','ludo','uno') ORDER BY id;"
 echo "--- 最新版本通知（应为 v6.0.3）---"

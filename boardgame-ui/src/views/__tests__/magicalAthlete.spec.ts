@@ -487,16 +487,28 @@ describe('比赛界面：左侧实时排名 / 四行 U 型赛道 / 往期灰显'
         value: 4,
         tripSkipped: false,
         auto: false,
-        effects: ['MAIN_MOVE:12->16', 'ABILITY:banana@seat1:trip@seat2', 'ABILITY:blimp@seat1:+3'],
+        effects: [
+          'MAIN_MOVE:12->16',
+          'ABILITY:banana@seat1:TRIP:trip@seat2',
+          'ABILITY:blimp@seat1:MODIFY_MOVE:+3',
+          'ABILITY:scoocher@seat3:SCORE:+1',
+          'ABILITY:coach@seat2:MODIFY_MOVE:+1@seat1',
+        ],
       },
     })
     await flushPromises()
 
     const toast = w.find('.dice-toast')
     expect(toast.exists()).toBe(true)
+    // 骰子只做静态展示：不播放翻滚动画，也不提供音效开关
+    expect(toast.find('.dice-static').exists()).toBe(true)
+    expect(w.find('.dice-roll').exists()).toBe(false)
+    expect(w.text()).not.toContain('音效')
     expect(toast.text()).toContain('触发技能')
-    expect(toast.text()).toContain('香蕉 · 绊倒目标')
-    expect(toast.text()).toContain('飞艇 · 前进 3 格')
+    expect(toast.text()).toContain('香蕉 · 绊倒 bob')
+    expect(toast.text()).toContain('飞艇 · 主移动 +3 格')
+    expect(toast.text()).toContain('蹭蹭怪 · 获得 1 分')
+    expect(toast.text()).toContain('教练 · 让 alexander 主移动 +1 格')
     expect(toast.text()).not.toContain('banana@seat')
     expect(toast.text()).not.toContain('ABILITY:')
   })
@@ -535,7 +547,7 @@ describe('比赛界面：左侧实时排名 / 四行 U 型赛道 / 往期灰显'
       type: 'DICE_RESULT',
       payload: {
         seatNo: 1, playerName: 'alice', value: 3, tripSkipped: false,
-        effects: ['ABILITY:banana@seat1:trip@seat2'],
+        effects: ['ABILITY:banana@seat1:TRIP:trip@seat2'],
       },
     })
     await flushPromises()
@@ -545,7 +557,7 @@ describe('比赛界面：左侧实时排名 / 四行 U 型赛道 / 往期灰显'
     const log = w.find('.race-side .log-messages').text()
     expect(log).toContain('alice')
     expect(log).toContain('掷出 3')
-    expect(log).toContain('香蕉 · 绊倒目标')
+    expect(log).toContain('香蕉 · 绊倒 bob')
 
     await w.find('.chat-input input').setValue('轮到我啦')
     await w.find('.chat-send').trigger('click')

@@ -5,7 +5,8 @@ package org.dromara.magicalathlete.engine.ability;
  *
  * <p>一个回合的事件顺序固定为：
  * {@code BEFORE_RACE}（赛前）→ {@code ROLL_REPLACE}（改基数）→ {@code DICE_RESULT}（最终骰点）
- * → {@code BEFORE_MAIN_MOVE}（距离修正）→ 主要移动 → {@code ON_PASS}/{@code ON_STOP}
+ * → {@code BEFORE_MAIN_MOVE}（距离修正）→ {@code AFTER_MOVE_PLANNING}（最终距离已定，冲线过量判定）
+ * → 主要移动 → {@code ON_PASS}/{@code ON_STOP}
  * → {@code AFTER_TURN} → {@code ON_ELIMINATE}。
  * {@code ON_ABILITY_FIRED} 由效果管线在任一能力实际发动后自动补发，供蹭蹭怪类能力监听。
  */
@@ -18,6 +19,8 @@ public enum AbilityEvent {
     DICE_RESULT,
     /** 主要移动前的距离修正（飞艇/黏液怪/野兔/教练/啦啦队长） */
     BEFORE_MAIN_MOVE,
+    /** 所有距离修正已落盘、最终主移动距离确定（较真怪在此判过量冲线，避免读到同事件未执行的修正） */
+    AFTER_MOVE_PLANNING,
     /** 一次移动越过某座位（香蕉/半人马/跳跳蟾蜍） */
     ON_PASS,
     /** 棋子停在某格（鸡脚屋/大嘴怪/巨婴/浪漫家） */

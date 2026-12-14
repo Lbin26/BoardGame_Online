@@ -31,6 +31,7 @@ import { fetchPlatformNotices, publishSystemNotice, toSystemNotices, type System
 import { POSTER_GAME_KEYS } from '@/constants/catalog'
 import { gameCodeToKey } from '@/utils/newGames'
 import { useUserStore } from '@/store/user'
+import DesignerAuditPanel from './DesignerAuditPanel.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -794,6 +795,10 @@ onMounted(() => {
             </div>
           </section>
         </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="设计者审核" name="designerAudit">
+        <DesignerAuditPanel />
       </el-tab-pane>
     </el-tabs>
 

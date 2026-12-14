@@ -1,0 +1,57 @@
+schemaVersion: 1
+meta:
+  key: carcassonne
+  name: 卡卡颂
+  players: { min: 2, max: 5 }
+  durationMin: 40
+  targetWeight: 2
+  zone: family
+mechanisms:
+  - tile-placement
+  - area-control
+  - pattern-building
+components: {}
+turnStructure:
+  phases:
+    - key: placeTile
+      name: 放板块
+      summary: 抽一块地形板块，按边缘地形匹配（城市接城市、道路接道路、草原接草原）拼入公共版图。
+    - key: placeMeeple
+      name: 放随从
+      summary: 可选在刚放下的板块上放 1 名随从，占据城市/道路/修道院/农田之一；该特征上已有他人随从时不可再放。
+    - key: score
+      name: 结算完成特征
+      summary: 城市/道路/修道院/农田（农田仅终局结算）连通完成时，该特征上随从最多者独得全分，平局并列各得全分；结算后随从回收。
+subsystems:
+  scoring:
+    endTrigger: 板块全部放完→终局结算未完成城市/道路/修道院/农田，总分最高者胜。
+    vpSources:
+      - key: city
+        name: 城市分
+        description: 完成城市每块 2 分 + 每个盾徽 2 分。
+      - key: road
+        name: 道路分
+        description: 完成道路每块 1 分。
+      - key: monastery
+        name: 修道院分
+        description: 修道院被 8 块围绕完成得 9 分。
+      - key: field
+        name: 农田分
+        description: 终局按相邻完成城市结算（通常每城 3 分）。
+analysis:
+  whyFun: 轻量板块拼接 + 区域多数控制的经典。每回合只做"放一块、可能放一个随从"两个决定，规则极简却因公共版图持续生长而产生算计——放置既为自己铺路，也可能替对手完成大城。随从数量稀缺（8 个/人）迫使取舍，何时回收再投入是核心节奏。计分在特征"完成瞬间"触发，制造抢先完成的紧张感。
+  remixable:
+    - 边缘匹配拼接——板块按地形边缘匹配生长，可借鉴到任何网格/版图构建的连接规则。
+    - 区域多数计分——完成特征上随从最多者得分、平局共享，可借鉴到区域控制的影响力度量。
+    - 完成瞬间结算——计分绑定"特征闭合"事件而非回合，制造抢先完成的时机博弈；可借鉴到 pattern-building 的触发式奖励。
+    - 稀缺随从约束——8 个随从限制同时经营的特征数，回收再投入形成节奏；可借鉴到工人放置的工人稀缺设计。
+    - 农田延后计分——部分分数只在终局结算，给长线布局留空间；可借鉴到终局计分层的设计。
+  pitfalls: 无经济/冲突子系统（纯版图控制，数值模拟不适用，平衡靠板块分布与计分表）。随从全用完时无法放置，可能出现"空过"回合；新手易忽视替对手完成特征的风险。本档案取基础版 72 地块 + 40 随从（8/人）口径，河流/院长等扩展未纳入。
+  sources:
+    - title: Z-Man Games - Carcassonne（板块拼接、随从角色、72 地块/40 随从、计分规则）
+      url: https://www.zmangames.com/en/games/carcassonne
+    - title: Carcassonne 20 周年规则书（完成城市每块 2 分+盾徽 2 分、道路每块 1 分、修道院 9 分、随从最多者得全分/平局共享）
+      url: https://cdn.svc.asmodee.net/production-zman/uploads/2024/10/Carcassonne-20th-Anniversary-Rulebook.pdf
+    - title: BoardGameGeek - Carcassonne（2~5 人/30~45 分、区域多数/板块放置/模式构建机制）
+      url: https://boardgamegeek.com/boardgame/822/carcassonne
+  confidence: medium

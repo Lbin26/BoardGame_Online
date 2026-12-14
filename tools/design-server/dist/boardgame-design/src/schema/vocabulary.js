@@ -24,3 +24,13 @@ export function assertCatalogCoverage(entries, tags) {
     if (missing.length > 0)
         throw new Error('词汇未覆盖 catalog 标签: ' + missing.join(', '));
 }
+/** 关键词 → 机制：命中 name / aliases / experiences，按命中数降序，同分按词汇表顺序 */
+export function searchMechanisms(entries, keywords) {
+    const kws = keywords.map(k => k.trim()).filter(Boolean);
+    const result = entries.map(entry => {
+        const pool = [entry.name, ...(entry.aliases ?? []), ...(entry.experiences ?? [])];
+        const matched = kws.filter(k => pool.some(t => t.includes(k) || k.includes(t)));
+        return { entry, matched };
+    }).filter(r => r.matched.length > 0);
+    return result.sort((a, b) => b.matched.length - a.matched.length);
+}

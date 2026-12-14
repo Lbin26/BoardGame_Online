@@ -82,14 +82,26 @@ class ExtendedAbilitiesTest {
     }
 
     @Test
+    void partyAnimalPullsOthersTowardItselfOnOwnTurn() {
+        AbilityContext c = ctx(List.of(st(1, "party_animal", 10), st(2, "dummy", 5)), 3, 1);
+        fire(c, AbilityEvent.BEFORE_MAIN_MOVE, 1);
+        assertEquals(6, c.seat(2).position, "回合初其他人向派对动物移动 1 格");
+    }
+
+    @Test
     void sticklerCancelsOvershoot() {
         // 行动者(2)在 28，骰 4 会到 32（过量）→ 较真怪(1)取消整次
         AbilityContext c = ctx(List.of(st(1, "stickler", 0), st(2, "dummy", 28)), 4, 2);
-        fire(c, AbilityEvent.BEFORE_MAIN_MOVE, 2);
+        fire(c, AbilityEvent.AFTER_MOVE_PLANNING, 2);
         assertTrue(c.mainMoveCancelled(), "过量冲线被较真怪取消");
         AbilityContext ok = ctx(List.of(st(1, "stickler", 0), st(2, "dummy", 26)), 4, 2);
-        fire(ok, AbilityEvent.BEFORE_MAIN_MOVE, 2);
+        fire(ok, AbilityEvent.AFTER_MOVE_PLANNING, 2);
         assertFalse(ok.mainMoveCancelled(), "恰好冲线不取消");
+        // 同事件修正必须已计入：教练在 27 给行动者 +1，4→5 落在 32，应取消
+        AbilityContext withCoach = ctx(List.of(st(1, "stickler", 0), st(2, "coach", 27), st(3, "dummy", 27)), 4, 3);
+        fire(withCoach, AbilityEvent.BEFORE_MAIN_MOVE, 3);
+        fire(withCoach, AbilityEvent.AFTER_MOVE_PLANNING, 3);
+        assertTrue(withCoach.mainMoveCancelled(), "较真怪读到的应是含教练修正后的最终距离");
     }
 
     @Test

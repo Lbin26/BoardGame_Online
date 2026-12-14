@@ -16,6 +16,12 @@ export const CAPS = {
   // cards logFact(n) 建 n 元素缓存数组：无上限时 1e8 count ≈ 800MB → 进程级 OOM（15s 预算兜不住内存维度）
   cardsDeckTotal: 100000,
   cardsDraw: 100000,
+  // scoring 每人每局遍历全部来源；hand 构造整副牌数组并逐局部分洗牌，均需封顶
+  scoringSources: 20,
+  scoringPlayers: 8,
+  handDeckTotal: 100000,
+  handSize: 100,
+  handTargets: 20,
 } as const
 
 const over = (field: string, actual: unknown, cap: number) =>
@@ -45,6 +51,17 @@ export function assertCaps(sim: string, params: Record<string, unknown>, runs: n
     const total = deck.reduce((s, d) => s + (typeof d.count === 'number' ? d.count : 0), 0)
     if (total > CAPS.cardsDeckTotal) throw over('cards.deck 总数', total, CAPS.cardsDeckTotal)
     if ((params.draw as number) > CAPS.cardsDraw) throw over('cards.draw', params.draw, CAPS.cardsDraw)
+  } else if (sim === 'scoring') {
+    const sources = Array.isArray(params.sources) ? params.sources : (Array.isArray(params.vpSources) ? params.vpSources : [])
+    if (sources.length > CAPS.scoringSources) throw over('scoring.sources 长度', sources.length, CAPS.scoringSources)
+    if ((params.players as number) > CAPS.scoringPlayers) throw over('scoring.players', params.players, CAPS.scoringPlayers)
+  } else if (sim === 'hand') {
+    const deck = Array.isArray(params.deck) ? (params.deck as { count?: unknown }[]) : []
+    const total = deck.reduce((s, d) => s + (typeof d.count === 'number' ? d.count : 0), 0)
+    if (total > CAPS.handDeckTotal) throw over('hand.deck 总数', total, CAPS.handDeckTotal)
+    if ((params.handSize as number) > CAPS.handSize) throw over('hand.handSize', params.handSize, CAPS.handSize)
+    const targets = Array.isArray(params.targets) ? params.targets : []
+    if (targets.length > CAPS.handTargets) throw over('hand.targets 长度', targets.length, CAPS.handTargets)
   }
 }
 

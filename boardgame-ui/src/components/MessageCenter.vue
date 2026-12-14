@@ -4,15 +4,18 @@ import { ElMessage } from 'element-plus'
 
 import {
   listMessages,
-  markAllOpinionsHandled,
   markAllRead,
   markMessageRead,
-  markOpinionHandled,
-  listOpinions,
   sendMessage,
   type InboxMessage,
-  type Opinion,
 } from '@/api/inbox'
+import {
+  handleAllFeedback,
+  handleFeedback,
+  listAllFeedback,
+  listMyFeedback,
+  type FeedbackVo,
+} from '@/api/feedback'
 import { isSuperAdmin } from '@/constants/admin'
 import { useUserStore } from '@/store/user'
 import { useSystemNotices } from '@/composables/useSystemNotices'
@@ -34,9 +37,13 @@ const {
 } = useSystemNotices()
 
 const open = ref(false)
-const tab = ref<'inbox' | 'admin'>('inbox')
+const tab = ref<'inbox' | 'mine' | 'admin'>('inbox')
 const messages = ref<InboxMessage[]>([])
-const opinions = ref<Opinion[]>([])
+/** 管理员视角：全部用户意见（后端） */
+const opinions = ref<FeedbackVo[]>([])
+/** 用户视角：我提交过的意见（后端） */
+const myFeedback = ref<FeedbackVo[]>([])
+const feedbackLoading = ref(false)
 
 /**
  * 总未读 = 系统通知 + 私信 + 管理员待查看意见。
@@ -59,19 +66,47 @@ const noticeTitle = ref('')
 const noticeContent = ref('')
 const publishing = ref(false)
 
-function refreshLocal(): void {
+/** 管理员意见从后端拉取（跨用户、跨设备可见） */
+async function refreshLocal(): Promise<void> {
   messages.value = listMessages(userName.value)
   if (admin.value) {
-    opinions.value = listOpinions()
+    try {
+      opinions.value = await listAllFeedback()
+    } catch (error) {
+      ElMessage.error((error as Error).message || '用户意见加载失败')
+    }
+  }
+}
+
+/** 用户查看自己提交过的意见 */
+async function refreshMine(): Promise<void> {
+  if (!userName.value) {
+    myFeedback.value = []
+    return
+  }
+  feedbackLoading.value = true
+  try {
+    myFeedback.value = await listMyFeedback()
+  } catch (error) {
+    ElMessage.error((error as Error).message || '我的反馈加载失败')
+  } finally {
+    feedbackLoading.value = false
   }
 }
 
 function refresh(): void {
-  refreshLocal()
+  void refreshLocal()
   void refreshNotices()
+  if (tab.value === 'mine') void refreshMine()
 }
 
-onMounted(refreshLocal)
+onMounted(() => void refreshLocal())
+
+function switchTab(next: 'inbox' | 'mine' | 'admin'): void {
+  tab.value = next
+  if (next === 'mine') void refreshMine()
+  if (next === 'admin' && admin.value) void refreshLocal()
+}
 
 /** 展开面板：同步未读列表；管理员默认落在通知页 */
 function toggle(): void {
@@ -86,11 +121,18 @@ function openMessage(message: InboxMessage): void {
   }
 }
 
-function readAll(): void {
+async function readAll(): Promise<void> {
   markAllRead(userName.value)
-  if (admin.value) markAllOpinionsHandled()
+  if (admin.value) {
+    try {
+      await handleAllFeedback()
+      opinions.value = await listAllFeedback()
+    } catch (error) {
+      ElMessage.error((error as Error).message || '意见处理失败')
+    }
+  }
   readAllNotices()
-  refreshLocal()
+  void refreshLocal()
 }
 
 async function handleSend(): Promise<void> {
@@ -135,14 +177,17 @@ async function handlePublishNotice(): Promise<void> {
   }
 }
 
-function handleOpinion(opinion: Opinion): void {
-  if (opinion.status === 0) {
-    markOpinionHandled(opinion.id)
-    refreshLocal()
+async function handleOpinion(opinion: FeedbackVo): Promise<void> {
+  if (opinion.status !== 0) return
+  try {
+    await handleFeedback(opinion.id)
+    opinion.status = 1
+  } catch (error) {
+    ElMessage.error((error as Error).message || '标记已查看失败')
   }
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string | null): string {
   if (!iso) return ''
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
@@ -191,15 +236,22 @@ function kindLabel(kind: InboxMessage['kind']): string {
           <button
             type="button"
             :class="{ active: tab === 'inbox' }"
-            @click="tab = 'inbox'"
+            @click="switchTab('inbox')"
           >
             通知 <span v-if="unread" class="tab-dot"></span>
+          </button>
+          <button
+            type="button"
+            :class="{ active: tab === 'mine' }"
+            @click="switchTab('mine')"
+          >
+            我的反馈
           </button>
           <button
             v-if="admin"
             type="button"
             :class="{ active: tab === 'admin' }"
-            @click="tab = 'admin'"
+            @click="switchTab('admin')"
           >
             意见管理
           </button>
@@ -261,6 +313,26 @@ function kindLabel(kind: InboxMessage['kind']): string {
         </form>
       </template>
 
+      <!-- 用户：我提交过的意见（后端按登录态隔离） -->
+      <template v-else-if="tab === 'mine'">
+        <div v-loading="feedbackLoading" class="mail-list">
+          <div v-for="item in myFeedback" :key="item.id" class="mail-item mine-feedback-item">
+            <span class="mail-item-top">
+              <b>我提交的意见</b>
+              <span class="mail-kind" :class="item.status === 1 ? 'kind-system' : 'kind-opinion'">
+                {{ item.status === 1 ? '已查看' : '待查看' }}
+              </span>
+              <time>{{ formatTime(item.createTime) }}</time>
+            </span>
+            <span class="mail-item-body">{{ item.content }}</span>
+          </div>
+          <p v-if="!feedbackLoading && myFeedback.length === 0" class="mail-empty">
+            {{ userName ? '你还没有提交过意见' : '请先登录后再查看' }}
+          </p>
+        </div>
+        <p class="admin-tip">这里是你提交过的全部意见；处理状态由管理员在「意见管理」中更新。</p>
+      </template>
+
       <!-- 管理员：意见管理 -->
       <template v-else>
         <div class="mail-list">
@@ -277,7 +349,7 @@ function kindLabel(kind: InboxMessage['kind']): string {
               <span class="mail-kind" :class="opinion.status === 1 ? 'kind-system' : 'kind-opinion'">
                 {{ opinion.status === 1 ? '已查看' : '待查看' }}
               </span>
-              <time>{{ formatTime(opinion.createdAt) }}</time>
+              <time>{{ formatTime(opinion.createTime) }}</time>
             </span>
             <span class="mail-item-body">{{ opinion.content }}</span>
             <span class="mail-item-from">@{{ opinion.userName }}</span>
@@ -441,6 +513,9 @@ function kindLabel(kind: InboxMessage['kind']): string {
   &.unread {
     background: var(--accent-soft);
   }
+}
+.mine-feedback-item {
+  cursor: default;
 }
 .mail-item-top {
   display: flex;

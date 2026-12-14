@@ -64,6 +64,28 @@ export const ConflictParamsSchema = z.object({
   maxRounds: z.number().int().min(1).optional(),
 })
 
+/** 计分：每个来源声明 VP 与达成概率；players 缺省 4 */
+export const ScoringParamsSchema = z.object({
+  sources: z.array(z.object({
+    key: z.string().min(1),
+    name: z.string().optional(),
+    value: z.number().min(0),
+    probability: z.number().min(0).max(1),
+  })).min(1),
+  players: z.number().int().min(2).max(8).default(4),
+})
+
+/** 手牌：牌库条目 + 手牌数 + 目标组合（目标所需牌必须存在于牌库） */
+export const HandParamsSchema = z.object({
+  deck: z.array(z.object({ key: z.string().min(1), count: z.number().int().min(0) })).min(1),
+  handSize: z.number().int().min(1),
+  targets: z.array(z.object({
+    key: z.string().min(1),
+    name: z.string().optional(),
+    cards: z.array(z.object({ key: z.string().min(1), count: z.number().int().min(1) })).min(1),
+  })).min(1),
+})
+
 /** 解析运行参数；ZodError 包装为点名 sim 与字段的可读错误 */
 export function parseParams<S extends z.ZodTypeAny>(sim: string, schema: S, params: unknown): z.infer<S> {
   try {

@@ -35,7 +35,7 @@ sim 配置 YAML（放在设计工作区 `sims/` 下）：
 
 ```yaml
 game: ../game.yaml          # 相对本配置文件的路径；game.yaml 是数值单一事实来源
-sim: economy                # dice | cards | economy | conflict
+sim: economy                # dice | cards | economy | conflict | scoring | hand
 from: subsystems.economy    # 点路径取子系统（支持数组下标，如 components.dice.0）
 seed: 42                    # 缺省 42
 runs: 10000                 # 蒙特卡洛局数，缺省 10000
@@ -50,6 +50,8 @@ npm run sim -- dice --config sims/dice.yaml
 npm run sim -- cards --config sims/cards.yaml
 npm run sim -- economy --config sims/economy.yaml
 npm run sim -- conflict --config sims/conflict.yaml
+npm run sim -- scoring --config sims/scoring.yaml
+npm run sim -- hand --config sims/hand.yaml
 npm run sim -- sweep --config sims/sweep.yaml
 ```
 
@@ -61,6 +63,8 @@ npm run sim -- sweep --config sims/sweep.yaml
 - **cards**：`from: components.decks.N` 整取牌库条目（含 `cards`），模拟自动把 `cards→deck`（`{key,count}` 投影，单一事实来源，无需手抄）；再 overrides 补 `draw`/`target`/`op`/`value`。也可在 overrides 直接给 `deck: [{key,count}]`。精确超几何概率 + 期望张数 + 首次抽到目标的期望抽数。
 - **economy**：两层，由 `policy.type` 选择。**静态投影** `policy: { type: static }` → 看 netFlow/noSink（有产出无沉没口的资源），不跑行动；**策略模拟** `greedy`/`priority` → 看 stalled/stallFromTurn（连续 stallK 回合无可负担行动）。policy 是声明式参数，不是 AI。护栏：资源值须非负；自维持行动（cost 为空或 gain 逐资源 ≥ cost）与行动闭环互喂会被拒绝（防死循环）；priority.order 含未知行动键会报错（防假 stall）。
 - **conflict**：from `subsystems.conflict`，双方 `{diceCount, faces, hitSymbols, hp, bonus?}`；伤害同时结算，双亡/超时为平局。
+- **scoring**：from `subsystems.scoring`，`vpSources[]` 写明 `value`/`probability`（或在 overrides 直接给 `sources[]`），`players` 缺省 4；输出终局分直方图、p10/p50/p90、座位胜率、平局率与来源贡献占比，用于先手优势/计分单点依赖取证。
+- **hand**：from `subsystems.hand`（或 overrides 直接给 `{deck, handSize, targets}`），每目标声明所需牌 `key:count`；无放回发牌，输出各目标达成率、达成组合数分布与平均完成数，用于人数缩放/手牌上限取证。
 
 ### sweep — 参数扫描
 
@@ -88,8 +92,8 @@ stdout 首行固定 `AD-HOC（非证据）`，不写报告文件。**平衡论�
 
 ## 报告解读
 
-- md 含配置回显（yaml）、种子/局数、顶层标量表、复杂结果的 yaml 块。
-- json 的 `{config, params, result}` 是机器可读原始数据，供后续分析。
+- md 含配置回显（yaml）、种子/局数、顶层标量表、复杂结果的 yaml 块；命中评审清单的自动取证项追加 `## 平衡红旗` 表（高/中两级，标 rubric 条目），红旗只是提示，不替代⑤的人工判定。
+- json 的 `{config, params, result, flags}` 是机器可读原始数据，供后续分析与工作台图表使用。
 - 引用报告时给出相对仓库根的路径（如 `design/games/myGame/sims/economy-report.md`）。
 
 ## 退出码

@@ -11,7 +11,8 @@ package org.dromara.magicalathlete.engine.ability;
  * @param sourceSeat 能力归属座位（TRACK_SOURCE 表示赛道格；-2 表示系统/托管）
  * @param targetSeat 效果作用座位（部分全局效果用 -1 表示全体）
  * @param amount     数值（移动格数 / 铜币面值 / 骰点 / 分数；含义随 type 而定）
- * @param reason     可读原因，用于日志与前端播报，例如 "blimp@seat2:+3"
+ * @param reason     可读原因，用于日志与前端播报，格式 {@code <racerKey>@seatN:<EffectType>:<detail>}，
+ *                   例如 "blimp@seat2:MODIFY_MOVE:+3"；通道缺失会把分数误译成格数
  */
 public record Effect(EffectType type, int sourceSeat, int targetSeat, int amount, String reason) {
 

@@ -1,9 +1,11 @@
 /**
- * 站内私信 / 意见反馈数据层，以 localStorage 持久化。
+ * 站内私信数据层，以 localStorage 持久化。
  *
  * 平台公告不在此处：邮件消息中心与大厅「平台消息」统一走 @/api/notice，
- * 数据源是 boardgame_online.sys_message。本模块只保留玩家私信与管理员意见，
- * 并会清理旧版本遗留的硬编码 system 通知（死通知）。
+ * 数据源是 boardgame_online.sys_message。
+ * 意见反馈已改走后端 @/api/feedback（boardgame_online.dicego_feedback），
+ * 本文件底部的意见相关函数仅作旧数据兼容保留，新代码请勿使用。
+ * 本模块会清理旧版本遗留的硬编码 system 通知（死通知）。
  */
 
 const MESSAGES_KEY = 'dicego:messages'
@@ -123,7 +125,10 @@ export function sendMessage(
   return message
 }
 
-/** 提交意见：同时写入消息表（供管理员在通知中心看到）与意见表（供管理员意见页查看） */
+/**
+ * @deprecated 意见已落库，请改用 @/api/feedback 的 submitFeedback。
+ * 以下意见相关函数仅保留用于旧 localStorage 数据兼容与历史测试。
+ */
 export function sendOpinion(userName: string, nickName: string, content: string): Opinion {
   const opinion: Opinion = {
     id: newId('op'),

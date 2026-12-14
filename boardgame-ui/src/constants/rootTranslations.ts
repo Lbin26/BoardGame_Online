@@ -169,9 +169,9 @@ export const PANEL_GUIDES: Record<string, PanelGuide> = {
 
   'alliance-front': {
     title: '林地联盟',
-    tagline: '当有人移除同情标记或派兵进入同情清空地，用手牌中匹配花色的牌加入支持者并抽牌。',
+    tagline: '当有人移除同情标记或派兵进入同情清空地，用手牌中匹配花色的牌加入民意并抽牌。',
     traits: [
-      { en: 'Outrage', zh: '义愤：有人移除同情或进军同情清空地时，可弃匹配花色手牌加入支持者并抽牌。' },
+      { en: 'Outrage', zh: '义愤：有人移除同情或进军同情清空地时，可弃匹配花色手牌加入民意并抽牌。' },
       { en: 'Guerrilla War — In battle as defender, you use the higher roll and the attacker uses the lower.', zh: '游击战：作为防守方时你用较高的骰点、进攻方用较低骰点。' },
       { en: 'Crafted Items', zh: '制作物品：流浪者可给你卡牌，让你取走这些物品。' },
     ],
@@ -179,8 +179,8 @@ export const PANEL_GUIDES: Record<string, PanelGuide> = {
       {
         heading: '黎明',
         lines: [
-          { en: '1st Revolt (any number of times): Remove all enemy pieces in a sympathetic clearing; place matching pieces and warriors.', zh: '第 1 起义（任意次）：清除某同情清空地的敌方棋子，放入等量匹配同情的支持者与士兵可得 VP。' },
-          { en: '2nd Spread Sympathy (any number of times): Spend supporters per Sympathy track to place sympathy in a clearing.', zh: '第 2 传播同情（任意次）：按同情轨花费支持者，在清空地放置同情标记。' },
+          { en: '1st Revolt (any number of times): Remove all enemy pieces in a sympathetic clearing; place matching pieces and warriors.', zh: '第 1 起义（任意次）：清除某同情清空地的敌方棋子，放入等量匹配同情的民意与士兵可得 VP。' },
+          { en: '2nd Spread Sympathy (any number of times): Spend supporters per Sympathy track to place sympathy in a clearing.', zh: '第 2 传播同情（任意次）：按同情轨花费民意，在清空地放置同情标记。' },
         ],
       },
       {
@@ -188,7 +188,7 @@ export const PANEL_GUIDES: Record<string, PanelGuide> = {
         lines: [
           { en: 'You may take any number of actions.', zh: '白天可执行任意数量的行动。' },
           { en: 'Craft using sympathy.', zh: '制作：用「同情标记」制作卡牌。' },
-          { en: 'Mobilize — Add a card from hand to your Supporters stack.', zh: '动员：把手牌 1 张加入支持者堆。' },
+          { en: 'Mobilize — Add a card from hand to your Supporters stack.', zh: '动员：把手牌 1 张加入民意堆。' },
           { en: 'Train — Spend a card matching a built base to place a warrior in the Officers box.', zh: '训练：弃一张与已建基地匹配的牌，在军官区放 1 名士兵。' },
         ],
       },
@@ -202,10 +202,10 @@ export const PANEL_GUIDES: Record<string, PanelGuide> = {
       {
         heading: '区域说明',
         lines: [
-          { en: 'Supporters', zh: '支持者：若无基地，可弃掉任何可加入的牌。' },
+          { en: 'Supporters', zh: '民意：若无基地，可弃掉任何可加入的牌。' },
           { en: 'Bases / Officers', zh: '基地轨 / 军官区' },
-          { en: 'Removing Bases: discard matching supporters and half of officers (rounded up).', zh: '移除基地：弃掉对应支持者并移除一半军官（向上取整）。' },
-          { en: 'Sympathy — Placement Limits / Martial Law', zh: '同情轨：每处清空地只能有 1 个标记；目标清空地有至少 3 名他方士兵须额外花费 1 支持者（戒严）。' },
+          { en: 'Removing Bases: discard matching supporters and half of officers (rounded up).', zh: '移除基地：弃掉对应民意并移除一半军官（向上取整）。' },
+          { en: 'Sympathy — Placement Limits / Martial Law', zh: '同情轨：每处清空地只能有 1 个标记；目标清空地有至少 3 名他方士兵须额外花费 1 张民意牌（戒严）。' },
         ],
       },
     ],
@@ -405,6 +405,8 @@ export interface CardTranslation {
   text: string
   /** 'dominance' 支配 | 'ambush' 伏击 | 'craft' 制作 | 'ext' 扩展/教程 */
   kind: 'dominance' | 'ambush' | 'craft' | 'ext'
+  /** 制作所需同花色工坊数（鹰为巢穴、联盟为同情、流浪者为对应锤子），仅制作卡登记 */
+  workshopCost?: number
 }
 
 /** 花色的中文名 */
@@ -436,7 +438,7 @@ export const CARD_TRANSLATIONS: Record<string, CardTranslation> = {
   'card-apprentice': { name: '学徒', text: '制作后，本回合可额外制作一张牌。', kind: 'craft' },
   'card-armorers': { name: '甲匠', text: '战斗中可弃置此牌，忽略本场战斗中掷骰造成的全部伤害。', kind: 'craft' },
   'card-armstrader': { name: '军火商', text: '制作后获得「剑」物品。', kind: 'craft' },
-  'card-bakesale': { name: '烘焙义卖', text: '基础制作卡，制作后获得卡面标注的分数。', kind: 'craft' },
+  'card-bakesale': { name: '烘焙义卖', text: '制作后获得 3 声望，然后弃置此牌。', kind: 'craft', workshopCost: 2 },
   'card-betterburrowbank': { name: '改良洞穴银行', text: '制作后，每展示 1 枚硬币额外抽 1 张牌（流浪者适用）。', kind: 'craft' },
   'card-birdybindle': { name: '鸟形行囊', text: '制作后获得「背包」物品。', kind: 'craft' },
   'card-boatbuilders': { name: '造船匠', text: '制作后获得「河船」物品。', kind: 'craft' },
@@ -458,7 +460,7 @@ export const CARD_TRANSLATIONS: Record<string, CardTranslation> = {
   'card-favorofthemice': { name: '鼠之眷顾', text: '制作后可抽 1 张牌，或让一名玩家给你 1 件物品。', kind: 'craft' },
   'card-favoroftherabbits': { name: '兔之眷顾', text: '制作后可抽 1 张牌，或让一名玩家给你 1 件物品。', kind: 'craft' },
   'card-featherrufflers': { name: '羽翼整备', text: '制作后，本回合可额外移动（鹰王朝适用）。', kind: 'craft' },
-  'card-foxfolksteel': { name: '狐族之钢', text: '制作后获得「剑」物品。', kind: 'craft' },
+  'card-foxfolksteel': { name: '狐族之钢', text: '制作后获得「剑」物品与 2 声望，然后弃置此牌。', kind: 'craft', workshopCost: 2 },
   'card-foxlaborers': { name: '狐族劳工', text: '基础制作卡，制作后获得对应分数。', kind: 'craft' },
   'card-foxpartisans': { name: '狐族游击队', text: '作为防守方参与战斗时，可移除攻击者 1 枚士兵。', kind: 'craft' },
   'card-foxsquires': { name: '狐族侍从', text: '基础制作卡，制作后获得对应分数。', kind: 'craft' },
@@ -509,10 +511,10 @@ export const CARD_TRANSLATIONS: Record<string, CardTranslation> = {
   'card-stewards': { name: '管家', text: '制作后可恢复 1 件损坏物品。', kind: 'craft' },
   'card-supplytrain': { name: '补给列车', text: '制作后，本回合可额外移动两步。', kind: 'craft' },
   'card-swapmeet': { name: '交换会', text: '制作后可与一名玩家交换 1 张手牌。', kind: 'craft' },
-  'card-sword': { name: '剑', text: '制作后获得「剑」物品，提升流浪者的战斗能力。', kind: 'craft' },
+  'card-sword': { name: '剑', text: '制作后获得「剑」物品与 2 声望，然后弃置此牌。', kind: 'craft', workshopCost: 2 },
   'card-tactician': { name: '战术家', text: '制作后，本回合可额外执行一个行动。', kind: 'craft' },
   'card-taxcollector': { name: '收税员', text: '制作后可获得对方 1 点资金。', kind: 'craft' },
-  'card-thefaithful': { name: '信徒', text: '制作后可增加支持者（蜥蜴教团适用）。', kind: 'craft' },
+  'card-thefaithful': { name: '信徒', text: '制作后可增加侍僧（蜥蜴教团适用）。', kind: 'craft' },
   'card-travelgearfox': { name: '狐族行装', text: '制作后获得「靴子」物品。', kind: 'craft' },
   'card-travelgearmouse': { name: '鼠族行装', text: '制作后获得「靴子」物品。', kind: 'craft' },
   'card-tunnels': { name: '地道', text: '制作后，本回合可通过森林移动。', kind: 'craft' },
@@ -536,6 +538,33 @@ export function cardTranslation(key: string): CardTranslation | null {
   return CARD_TRANSLATIONS[key] ?? null
 }
 
+const CARD_KIND_ZH: Record<CardTranslation['kind'], string> = {
+  dominance: '支配卡',
+  ambush: '伏击牌',
+  craft: '制作卡',
+  ext: '扩展/说明牌',
+}
+
+/** 把翻译表 kind 或引擎的 CRAFT / DOMINANCE 统一成中文卡牌类型 */
+export function cardKindLabel(kind: string): string {
+  return CARD_KIND_ZH[kind.toLowerCase() as CardTranslation['kind']] ?? '卡牌'
+}
+
+/** 悬浮提示用的完整译文：类型、效果、制作费用；未登记的卡回退到调用方给出的文案 */
+export function cardHoverInfo(
+  key: string,
+  fallback: { kind: string; effect: string; suitZh?: string },
+): { name: string; type: string; effect: string; workshopCost: string } {
+  const tr = cardTranslation(key)
+  const cost = tr?.workshopCost
+  return {
+    name: tr?.name ?? key,
+    type: cardKindLabel(tr?.kind ?? fallback.kind),
+    effect: tr?.text ?? fallback.effect,
+    workshopCost: cost ? `${cost} 个${fallback.suitZh ?? '对应花色'}工坊` : '—',
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * 三、派系板 / 顶部术语
  * ------------------------------------------------------------------ */
@@ -554,7 +583,7 @@ export const FACTION_TERM_TRANSLATIONS: Record<string, string> = {
   'The Decree': '法令',
   'Turmoil': '动荡',
   'Sympathy': '同情',
-  'Supporters': '支持者',
+  'Supporters': '民意',
   'Revolt': '起义',
   'Mobilize': '动员',
   'Train': '训练',

@@ -33,7 +33,7 @@ export default defineConfig({
         ws: true,
       },
       '/design-api': {
-        target: 'http://localhost:8090',
+        target: 'http://localhost:8080',
         changeOrigin: true,
       },
     },

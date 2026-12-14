@@ -6,8 +6,12 @@ import { diceExact, diceMC } from './sim/dice.js'
 import { cardsExact } from './sim/cards.js'
 import { simulateEconomy, projectEconomy } from './sim/economy.js'
 import { conflictMC } from './sim/conflict.js'
+import { simulateScoring } from './sim/scoring.js'
+import { simulateHand } from './sim/hand.js'
+import { detectBalanceFlags, detectSweepFlags, type BalanceFlag } from './sim/flags.js'
 import {
   parseParams, DiceParamsSchema, CardsParamsSchema, EconomyRunParamsSchema, ConflictParamsSchema,
+  ScoringParamsSchema, HandParamsSchema,
 } from './schema/params.js'
 
 export type SimResult = Record<string, unknown>
@@ -35,6 +39,30 @@ export function runSim(sim: SimConfig['sim'], params: Record<string, unknown>, s
       const p = parseParams('conflict', ConflictParamsSchema, params)
       return conflictMC(p, seed, runs) as unknown as SimResult
     }
+    case 'scoring': {
+      // game.yaml 的 subsystems.scoring.vpSources 是数值单一事实来源；自动投影为 sources
+      const raw = params as Record<string, unknown>
+      if (!Array.isArray(raw.sources) && Array.isArray(raw.vpSources)) {
+        const sources = (raw.vpSources as Record<string, unknown>[])
+          .filter(s => typeof s.value === 'number' && typeof s.probability === 'number')
+          .map(s => ({
+            key: String(s.key),
+            ...(s.name !== undefined ? { name: String(s.name) } : {}),
+            value: s.value as number,
+            probability: s.probability as number,
+          }))
+        if (sources.length === 0) {
+          throw new Error('scoring 参数非法: vpSources 未写明 value/probability；请提供 sources 或 overrides')
+        }
+        params = { ...raw, sources }
+      }
+      const p = parseParams('scoring', ScoringParamsSchema, params)
+      return simulateScoring(p, seed, runs) as unknown as SimResult
+    }
+    case 'hand': {
+      const p = parseParams('hand', HandParamsSchema, params)
+      return simulateHand(p, seed, runs) as unknown as SimResult
+    }
     default:
       throw new Error('未知模拟类型: ' + String(sim))
   }
@@ -61,7 +89,20 @@ export function renderReport(data: ReportData): { md: string; json: string } {
     md += '\n'
   }
   for (const [k, v] of complex) md += `### ${k}\n\n\`\`\`yaml\n${stringify(v)}\`\`\`\n\n`
-  const json = JSON.stringify({ config: data.config, params: data.params, result: data.result }, null, 2)
+  const sim = String((data.config as { sim?: unknown }).sim ?? '')
+  const isSweep = Object.hasOwn(data.config as object, 'sweep')
+  const flags: BalanceFlag[] = isSweep
+    ? detectSweepFlags(sim, ((data.result as { rows?: { value: number | string; result: SimResult }[] }).rows ?? []))
+    : detectBalanceFlags(sim, data.result)
+  if (flags.length > 0) {
+    md += '## 平衡红旗\n\n| 级别 | 红旗 | 说明 |\n| --- | --- | --- |\n'
+    for (const f of flags) {
+      const detail = f.detail.replace(/\|/g, '\\|')
+      md += `| ${f.level === 'red' ? '高' : '中'} | ${f.title} | ${detail} |\n`
+    }
+    md += '\n'
+  }
+  const json = JSON.stringify({ config: data.config, params: data.params, result: data.result, flags }, null, 2)
   return { md, json }
 }
 

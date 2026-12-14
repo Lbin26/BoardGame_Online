@@ -75,7 +75,25 @@ export const GameDocSchema = z.object({
     conflict: z.object({ attacker: SideSchema, defender: SideSchema, maxRounds: z.number().int().min(1).default(100) }).optional(),
     scoring: z.object({
       endTrigger: z.string().min(1),
-      vpSources: z.array(z.object({ key: z.string().min(1), name: z.string().optional(), description: z.string().min(1) })).min(1),
+      players: z.number().int().min(2).max(8).optional(),
+      vpSources: z.array(z.object({
+        key: z.string().min(1),
+        name: z.string().optional(),
+        description: z.string().min(1),
+        /** 可选数值：写明后 sim: scoring 可直接 from: subsystems.scoring 跑分布 */
+        value: z.number().min(0).optional(),
+        probability: z.number().min(0).max(1).optional(),
+      })).min(1),
+    }).optional(),
+    /** 手牌子系统：sim: hand 的单一事实来源（不重复手抄牌库） */
+    hand: z.object({
+      deck: z.array(z.object({ key: z.string().min(1), count: z.number().int().min(0) })).min(1),
+      handSize: z.number().int().min(1),
+      targets: z.array(z.object({
+        key: z.string().min(1),
+        name: z.string().optional(),
+        cards: z.array(z.object({ key: z.string().min(1), count: z.number().int().min(1) })).min(1),
+      })).min(1),
     }).optional(),
   }),
   analysis: AnalysisSchema.optional(),

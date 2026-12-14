@@ -99,6 +99,14 @@ public final class RacerCatalog {
         return deck;
     }
 
+    /** 按已实现能力集合过滤后再洗牌：未实现的选手不进真实牌池 */
+    public static List<Racer> shuffled(long seed, java.util.Collection<String> allowedKeys) {
+        List<Racer> deck = new ArrayList<>(ALL.stream()
+            .filter(r -> allowedKeys == null || allowedKeys.contains(r.key())).toList());
+        Collections.shuffle(deck, new java.util.Random(seed));
+        return deck;
+    }
+
     /** 中文字段名（能力展示兜底） */
     public static String nameOf(String key) {
         Racer r = BY_KEY.get(key);

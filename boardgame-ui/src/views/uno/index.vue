@@ -79,6 +79,15 @@ function typeLabel(card: UnoCard): string {
   }
 }
 
+/** 牌面中央图案：数字显示数字，功能牌显示对应符号 */
+function cardGlyph(card: UnoCard): string {
+  switch (card.type) {
+    case 'SKIP': return '⊘'
+    case 'REVERSE': return '⇄'
+    default: return card.type === 'NUMBER' ? String(card.number) : '★'
+  }
+}
+
 function adoptRoom(next: UnoRoomInfo | null | undefined): void {
   if (!next) return
   room.value = {
@@ -565,7 +574,7 @@ async function copyRoomId(): Promise<void> {
               @click="playCard(card)"
             >
               <span class="card-top">{{ typeLabel(card) }}</span>
-              <span class="card-mid">{{ card.type === 'NUMBER' ? card.number : '★' }}</span>
+              <span class="card-mid">{{ cardGlyph(card) }}</span>
               <span class="card-bottom">{{ card.type === 'NUMBER' ? card.number : typeLabel(card) }}</span>
             </button>
             <span v-if="!myHand.length" class="hint">等待发牌…</span>

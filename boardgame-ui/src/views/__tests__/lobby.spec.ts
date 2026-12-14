@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   store: {
     isLogin: true,
     userInfo: { userName: 'alice' } as { userName: string } | null,
+    roleGroup: '' as string,
     fetchProfile: vi.fn(),
     logout: vi.fn(),
   },
@@ -469,17 +470,18 @@ describe('lobby design entry', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.store.userInfo = { userName: 'alice' }
+    mocks.store.roleGroup = ''
     mocks.store.fetchProfile.mockResolvedValue(undefined)
     mocks.api.listRooms.mockResolvedValue(emptyList)
   })
 
-  it('level 0 shows the design assistant card and click pushes /design', async () => {
+  it('level 0 shows the design workspace entry for any user and click pushes /design', async () => {
     const w = mountLobby()
     await flushPromises()
     const card = w.find('.design-entry')
     expect(card.exists()).toBe(true)
-    expect(card.text()).toContain('桌游设计助手')
-    expect(card.text()).toContain('样本 · 机制 · 数值模拟工作台')
+    expect(card.text()).toContain('桌游设计工作台')
+    expect(card.text()).toContain('草稿云端保存')
     await card.trigger('click')
     expect(mocks.push).toHaveBeenCalledWith('/design')
   })

@@ -1,0 +1,86 @@
+schemaVersion: 1
+meta:
+  key: catan
+  name: 卡坦岛
+  players: { min: 3, max: 4 }
+  durationMin: 90
+  targetWeight: 3
+  zone: strategy
+mechanisms:
+  - dice-driven
+  - trading-negotiation
+  - network-building
+  - economic-management
+components:
+  resources:
+    - key: brick
+      name: 砖（丘陵）
+    - key: lumber
+      name: 木（森林）
+    - key: wool
+      name: 羊毛（草原）
+    - key: grain
+      name: 谷物（农田）
+    - key: ore
+      name: 矿石（山地）
+  dice:
+    - key: d6pair
+      faces: [1, 2, 3, 4, 5, 6]
+      count: 2
+turnStructure:
+  phases:
+    - key: roll
+      name: 掷骰产出
+      summary: 行动玩家掷两颗六面骰，点数之和 2~12；所有相邻该数字地块的聚落收 1 资源、城市收 2 资源。掷出 7 则强盗激活，移动强盗并抢 1 张相邻玩家资源。
+    - key: trade
+      name: 交易谈判
+      summary: 与其他玩家谈资源交换（银行按 4:1，港口可 3:1/2:1），或城堡/发展卡推进。
+    - key: build
+      name: 建设
+      summary: 用资源修路（砖+木）、建聚落（砖木羊毛谷物）、升城市（2 谷物+3 矿）或买发展卡（羊毛+谷物+矿）。
+subsystems:
+  economy:
+    resources: [brick, lumber, wool, grain, ore]
+    initial: { brick: 0, lumber: 0, wool: 0, grain: 0, ore: 0 }
+    perTurn:
+      - { resource: brick, produce: 1, consume: 0 }
+      - { resource: lumber, produce: 1, consume: 0 }
+      - { resource: wool, produce: 1, consume: 0 }
+      - { resource: grain, produce: 1, consume: 0 }
+      - { resource: ore, produce: 1, consume: 0 }
+    actions:
+      - { key: buildRoad, cost: { brick: 1, lumber: 1 }, gain: {}, vp: 0 }
+      - { key: buildSettlement, cost: { brick: 1, lumber: 1, wool: 1, grain: 1 }, gain: {}, vp: 1 }
+      - { key: buildCity, cost: { grain: 2, ore: 3 }, gain: {}, vp: 2 }
+      - { key: buyDevelopment, cost: { wool: 1, grain: 1, ore: 1 }, gain: {}, vp: 1 }
+    stallK: 3
+  scoring:
+    endTrigger: 任一玩家累积 10 VP（含隐藏 VP 卡）即终局，最高 VP 者胜。
+    vpSources:
+      - key: buildings
+        name: 建筑 VP
+        description: 聚落 1 VP、城市 2 VP。
+      - key: longestRoad
+        name: 最长道路 VP
+        description: 最长连续道路（至少 5 段）得 2 VP，可被反超。
+      - key: largestArmy
+        name: 最大军队 VP
+        description: 打出最多骑士卡者得 2 VP，可被反超。
+      - key: development
+        name: 发展卡 VP
+        description: 5 张 VP 发展卡可隐藏持有，终局揭晓。
+analysis:
+  whyFun: 资源管理 + 谈判 + 版图扩张的家族策略标杆。2d6 产出分布（7 为强盗、6/8 最热）把随机性做成可预期的概率地形，玩家靠选点/换港口/交易对冲运气。五种资源相互依赖，任何单一资源都无法独立成事，逼迫玩家谈判；最长道路/最大军队的 2 VP 流动奖励制造持续争夺。隐藏 VP 让领先者不明显，抑制围殴。
+  remixable:
+    - 骰点概率地形——把产出概率绑在 2d6 分布上（6/8 热、2/12 冷），玩家用选址对冲随机；可借鉴到任何掷骰产出系统的期望值设计。
+    - 五资源互锁——每种建筑吃不同资源组合，无单一资源可独大，强制交易；可借鉴到经济管理的资源耦合（避免单资源滚雪球）。
+    - 强盗 7 事件——低频负事件把领先者拉回、制造互动；可借鉴到资源游戏的"劫掠/灾害"节奏阀门。
+    - 可争夺的头衔 VP——最长道路/最大军队 2 VP 可反超，让落后方有追赶抓手；可借鉴到进度/区域控制的动态奖励。
+    - 隐藏 VP——部分分数只在终局揭晓，缓解早期领先被集火；可借鉴到含隐藏目标的计分设计。
+  pitfalls: 3 人局互动密度低于 4 人局；谈判依赖玩家社交意愿，solitaire 倾向玩家体验差。初始选址运气影响大。本档案 economy 子系统用每回合各资源 +1 的静态流量近似 2d6 产出，真实产出概率分布、强盗抢资源、港口兑换率、发展卡链均未展开——精确概率需配置驱动模拟，静态投影仅查结构是否卡死。
+  sources:
+    - title: BoardGameGeek - Catan (1995)（3~4 人/60~120 分、2d6 产出、7 强盗、10 VP、建筑/最长道路/最大军队/VP 卡构成）
+      url: https://boardgamegeek.com/boardgame/13/catan
+    - title: Catan 4th/5th 版配件表（5 资源、95 资源卡、25 发展卡、19 地形块、18 数字标记、道路/聚落/城市造价）
+      url: https://boardgamegeek.com/boardgame/13/catan/wiki
+  confidence: medium

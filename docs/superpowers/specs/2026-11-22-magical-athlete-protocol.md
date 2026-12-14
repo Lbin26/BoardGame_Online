@@ -177,7 +177,7 @@ RACE（20s/回合，服务端掷骰）
 - **handler 归属**：`ctx.handlerSeat`（能力归属者）与 `ctx.currentActor`（掷骰者）分离；自身能力须判 `handlerSeat==currentActor`，他人反应能力判 `handlerSeat!=currentActor`，避免同名能力被场上其他座位误触发。
 
 ### 事件顺序
-`ROLL_REPLACE`（炼金/大长腿）→ `DICE_RESULT`（尺蠖/跟班/西西弗斯）→ `BEFORE_MAIN_MOVE`（飞艇/黏液怪/野兔，产出基数与修正）→ 主移动 → `ON_PASS`（香蕉/半人马）→ `ON_STOP`（浪漫家）→ 连锁 `ON_ABILITY_FIRED`（蹭蹭怪）。`BEFORE_RACE`（西西弗斯赛前 +4）在赛前准备阶段。
+`ROLL_REPLACE`（炼金/大长腿）→ `DICE_RESULT`（尺蠖/跟班/西西弗斯）→ `BEFORE_MAIN_MOVE`（飞艇/黏液怪/野兔，产出基数与修正）→ `AFTER_MOVE_PLANNING`（较真怪按最终距离判过量冲线）→ 主移动 → `ON_PASS`（香蕉/半人马，基于最终路径重算）→ `ON_STOP`（浪漫家）→ 连锁 `ON_ABILITY_FIRED`（蹭蹭怪）。`BEFORE_RACE`（西西弗斯赛前 +4）在赛前准备阶段。被绊倒的回合只跳过主移动，`DICE_RESULT`/`AFTER_TURN` 仍结算。效果码统一为 `<racerKey>@seatN:<EffectType>:<detail>`；真实牌池由 `FullAbilities.PLAYABLE_KEYS` 过滤，决斗家未实现暂不入池。
 
 ### 首批 12 名（D10 牌池只开放已实现能力）
 | 类别 | 选手 |

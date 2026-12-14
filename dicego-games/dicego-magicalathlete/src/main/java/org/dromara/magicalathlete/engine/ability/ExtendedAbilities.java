@@ -1,5 +1,6 @@
 package org.dromara.magicalathlete.engine.ability;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -19,6 +20,7 @@ public final class ExtendedAbilities {
     public static AbilityRegistry register(AbilityRegistry r) {
         registerStopInterrupts(r);
         registerModifiers(r);
+        registerMovePlanning(r);
         registerDiceReactions(r);
         registerScoring(r);
         return r;
@@ -50,7 +52,7 @@ public final class ExtendedAbilities {
                 .findFirst().orElse(null);
             if (victim == null) return List.of();
             return List.of(new Effect(EffectType.TRIP, h, victim.seatNo, 0,
-                "baba_yaga@seat" + h + ":trip@seat" + victim.seatNo));
+                "baba_yaga@seat" + h + ":TRIP:trip@seat" + victim.seatNo));
         });
 
         // 大嘴怪：自己停入恰有一名对手的格时淘汰该对手
@@ -64,7 +66,7 @@ public final class ExtendedAbilities {
                 .findFirst().orElse(null);
             if (victim == null) return List.of();
             return List.of(new Effect(EffectType.ELIMINATE, h, victim.seatNo, 0,
-                "mouth@seat" + h + ":eat@seat" + victim.seatNo));
+                "mouth@seat" + h + ":ELIMINATE:eat@seat" + victim.seatNo));
         });
 
         // 巨婴：非起点禁止共格，把后来者放到其后一格（+1）
@@ -81,7 +83,7 @@ public final class ExtendedAbilities {
             AbilityContext.Seat newcomer = actor == null ? null : ctx.seat(actor);
             if (newcomer == null || newcomer.position != ctx.stopSpace()) return List.of();
             return List.of(new Effect(EffectType.MOVE, h, newcomer.seatNo, 1,
-                "huge_baby@seat" + h + ":push@seat" + newcomer.seatNo));
+                "huge_baby@seat" + h + ":MOVE:push@seat" + newcomer.seatNo));
         });
     }
 
@@ -97,31 +99,31 @@ public final class ExtendedAbilities {
             if (coach == null || mover == null || coach.finishRank > 0) return List.of();
             if (coach.position != mover.position) return List.of();
             return List.of(new Effect(EffectType.MODIFY_MOVE, coach.seatNo, actor, 1,
-                "coach@seat" + coach.seatNo + ":+1@seat" + actor));
+                "coach@seat" + coach.seatNo + ":MODIFY_MOVE:+1@seat" + actor));
         });
 
-        // 派对动物：同格每位其他选手使主移动 +1（多在 BEFORE_MAIN_MOVE 叠加）
+        // 派对动物：自己回合初其他人同时向自己移动 1；同格每位其他选手使主移动 +1
         r.register("party_animal", AbilityEvent.BEFORE_MAIN_MOVE, ctx -> {
-            if (!isOther(ctx)) return List.of();
-            Integer actor = ctx.currentActor();
             AbilityContext.Seat self = ctx.seat(ctx.handlerSeat());
-            AbilityContext.Seat mover = actor == null ? null : ctx.seat(actor);
-            if (self == null || mover == null || self.position != mover.position) return List.of();
-            return List.of(new Effect(EffectType.MODIFY_MOVE, self.seatNo, actor, 1,
-                "party_animal@seat" + self.seatNo + ":+1@seat" + actor));
-        });
-
-        // 较真怪：别人任何移动若会越过终点（过量冲线）则整次取消
-        r.register("stickler", AbilityEvent.BEFORE_MAIN_MOVE, ctx -> {
-            if (!isOther(ctx)) return List.of();
-            Integer actor = ctx.currentActor();
-            AbilityContext.Seat mover = actor == null ? null : ctx.seat(actor);
-            if (mover == null || mover.finishRank > 0) return List.of();
-            int landing = mover.position + ctx.mainMoveDistance();
-            if (landing <= 30) return List.of();
-            int h = ctx.handlerSeat();
-            return List.of(new Effect(EffectType.CANCEL_MOVE, h, actor, 0,
-                "stickler@seat" + h + ":cancel-overshoot@seat" + actor));
+            if (self == null || self.finishRank > 0) return List.of();
+            List<Effect> out = new ArrayList<>();
+            if (isActor(ctx)) {
+                for (AbilityContext.Seat other : ctx.seats().values()) {
+                    if (other.seatNo == self.seatNo || other.eliminated || other.finishRank > 0) continue;
+                    int dir = Integer.compare(self.position, other.position);
+                    if (dir == 0) continue;
+                    out.add(new Effect(EffectType.MOVE, self.seatNo, other.seatNo, dir,
+                        "party_animal@seat" + self.seatNo + ":pull@seat" + other.seatNo + ":" + dir));
+                }
+            } else {
+                Integer actor = ctx.currentActor();
+                AbilityContext.Seat mover = actor == null ? null : ctx.seat(actor);
+                if (mover != null && self.position == mover.position) {
+                    out.add(new Effect(EffectType.MODIFY_MOVE, self.seatNo, actor, 1,
+                        "party_animal@seat" + self.seatNo + ":MODIFY_MOVE:+1@seat" + actor));
+                }
+            }
+            return out;
         });
 
         // 火箭科学家：主骰翻倍（基数 ×2）；完成后自己绊倒（禁用于大长腿等重复翻倍的叠加）
@@ -130,12 +132,12 @@ public final class ExtendedAbilities {
             int h = ctx.handlerSeat();
             int doubled = ctx.finalDice() * 2;
             return List.of(new Effect(EffectType.REPLACE_BASE, h, h, doubled,
-                "rocket_scientist@seat" + h + ":double=" + ctx.finalDice() + "->" + doubled));
+                "rocket_scientist@seat" + h + ":REPLACE_BASE:double=" + ctx.finalDice() + "->" + doubled));
         });
         r.register("rocket_scientist", AbilityEvent.AFTER_TURN, ctx -> {
             if (!isActor(ctx) || !ctx.intent().usePrimary()) return List.of();
             int h = ctx.handlerSeat();
-            return List.of(new Effect(EffectType.TRIP, h, h, 0, "rocket_scientist@seat" + h + ":self-trip"));
+            return List.of(new Effect(EffectType.TRIP, h, h, 0, "rocket_scientist@seat" + h + ":TRIP:self-trip"));
         });
 
         // 啦啦队长：可令所有并列最后名 +2，然后自己 +1 主移动（只加一次）
@@ -144,21 +146,39 @@ public final class ExtendedAbilities {
             int h = ctx.handlerSeat();
             AbilityContext.Seat self = ctx.seat(h);
             if (self == null) return List.of();
-            List<AbilityContext.Seat> ranked = ctx.ranked();
-            if (ranked.isEmpty()) return List.of();
-            int lastPos = ranked.get(ranked.size() - 1).position;
-            java.util.List<Effect> out = new java.util.ArrayList<>();
-            int lastRank = ranked.get(ranked.size() - 1).finishRank;
-            for (AbilityContext.Seat s : ranked) {
-                if (s.seatNo == h || s.finishRank > 0) continue;
-                if (s.position == lastPos && lastRank == 0) {
-                    out.add(new Effect(EffectType.MOVE, h, s.seatNo, 2,
-                        "cheerleader@seat" + h + ":cheer@seat" + s.seatNo));
-                }
+            // 只给尚未冲线且并列最后的选手鼓舞；已冲线者不参与“最后名”判定
+            List<AbilityContext.Seat> running = ctx.ranked().stream()
+                .filter(s -> s.finishRank == 0 && !s.eliminated).toList();
+            if (running.isEmpty()) return List.of();
+            int lastPos = running.get(running.size() - 1).position;
+            List<Effect> out = new ArrayList<>();
+            for (AbilityContext.Seat s : running) {
+                if (s.seatNo == h || s.position != lastPos) continue;
+                out.add(new Effect(EffectType.MOVE, h, s.seatNo, 2,
+                    "cheerleader@seat" + h + ":MOVE:cheer@seat" + s.seatNo));
             }
             out.add(new Effect(EffectType.MODIFY_MOVE, h, h, 1,
-                "cheerleader@seat" + h + ":self+1"));
+                "cheerleader@seat" + h + ":MODIFY_MOVE:self+1"));
             return out;
+        });
+    }
+
+    // ---- 最终移动距离已定：AFTER_MOVE_PLANNING ----
+
+    private static void registerMovePlanning(AbilityRegistry r) {
+        // 较真怪：别人任何移动若会越过终点（过量冲线）则整次取消。
+        // 挂在 AFTER_MOVE_PLANNING 而不是 BEFORE_MAIN_MOVE：同事件里教练/黏液怪/啦啦队长的修正
+        // 已经执行完毕，mainMoveDistance() 才是最终距离。
+        r.register("stickler", AbilityEvent.AFTER_MOVE_PLANNING, ctx -> {
+            if (!isOther(ctx)) return List.of();
+            Integer actor = ctx.currentActor();
+            AbilityContext.Seat mover = actor == null ? null : ctx.seat(actor);
+            if (mover == null || mover.finishRank > 0) return List.of();
+            int landing = mover.position + ctx.mainMoveDistance();
+            if (landing <= 30) return List.of();
+            int h = ctx.handlerSeat();
+            return List.of(new Effect(EffectType.CANCEL_MOVE, h, actor, 0,
+                "stickler@seat" + h + ":CANCEL_MOVE:cancel-overshoot@seat" + actor));
         });
     }
 
@@ -171,7 +191,7 @@ public final class ExtendedAbilities {
             if (ctx.intent().guessDice() != ctx.finalDice()) return List.of();
             int h = ctx.handlerSeat();
             return List.of(new Effect(EffectType.EXTRA_TURN, h, h, 0,
-                "genius@seat" + h + ":guess=" + ctx.finalDice()));
+                "genius@seat" + h + ":EXTRA_TURN:guess=" + ctx.finalDice()));
         });
 
         // 船长：任一最终主骰为 1 时，下一个行动者改为自己
@@ -179,7 +199,7 @@ public final class ExtendedAbilities {
             if (!isOther(ctx) || ctx.finalDice() != 1) return List.of();
             int h = ctx.handlerSeat();
             return List.of(new Effect(EffectType.STEAL_TURN, h, h, 0,
-                "skipper@seat" + h + ":steal@" + ctx.finalDice()));
+                "skipper@seat" + h + ":STEAL_TURN:steal@" + ctx.finalDice()));
         });
     }
 
@@ -195,7 +215,7 @@ public final class ExtendedAbilities {
             int start = ctx.turnStartPosition();
             if (Math.abs(mover.position - start) > 1) return List.of();
             int h = ctx.handlerSeat();
-            return List.of(new Effect(EffectType.SCORE, h, h, 2, "heckler@seat" + h + ":+2"));
+            return List.of(new Effect(EffectType.SCORE, h, h, 2, "heckler@seat" + h + ":SCORE:+2"));
         });
 
         // 可爱的倒霉蛋：自己回合初独自垫底获 1 分（绊倒不影响）
@@ -207,7 +227,7 @@ public final class ExtendedAbilities {
             if (self == null || self.finishRank > 0) return List.of();
             AbilityContext.Seat trailer = ctx.soleTrailer();
             if (trailer == null || trailer.seatNo != h) return List.of();
-            return List.of(new Effect(EffectType.SCORE, h, h, 1, "lovable_loser@seat" + h + ":+1"));
+            return List.of(new Effect(EffectType.SCORE, h, h, 1, "lovable_loser@seat" + h + ":SCORE:+1"));
         });
     }
 }

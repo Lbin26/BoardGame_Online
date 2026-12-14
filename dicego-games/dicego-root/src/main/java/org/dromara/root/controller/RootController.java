@@ -36,8 +36,8 @@ public class RootController {
 
     private static final int DEFAULT_MAX_PLAYERS = 4;
 
-    /** 施工中开关：true 时拒绝一切建房与入座，前端同步标记「施工中」。完工后改回 false 即可。 */
-    private static final boolean UNDER_CONSTRUCTION = true;
+    /** 施工中开关：已解锁（false）。如需再次临时下线，改回 true 并同步前端开关与数据库 playable。 */
+    private static final boolean UNDER_CONSTRUCTION = false;
 
     private final GameRoomManager<RootRoom> roomManager;
     private final RootWebSocketHandler webSocketHandler;

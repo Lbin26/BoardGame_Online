@@ -63,7 +63,7 @@ public final class StandardAbilities {
             if (!isActor(ctx) || (ctx.finalDice() != 1 && ctx.finalDice() != 2)) return List.of();
             int h = ctx.handlerSeat();
             return List.of(new Effect(EffectType.REPLACE_BASE, h, h, 4,
-                "alchemist@seat" + h + ":base=" + ctx.finalDice() + "->4"));
+                "alchemist@seat" + h + ":REPLACE_BASE:base=" + ctx.finalDice() + "->4"));
         });
 
         // 大长腿：可不掷骰，主移动改为 5（M3 按强制口径实现；可选放弃留 M4 交互层）
@@ -71,7 +71,7 @@ public final class StandardAbilities {
             if (!isActor(ctx)) return List.of();
             int h = ctx.handlerSeat();
             return List.of(new Effect(EffectType.REPLACE_BASE, h, h, 5,
-                "legs@seat" + h + ":base=" + ctx.finalDice() + "->5"));
+                "legs@seat" + h + ":REPLACE_BASE:base=" + ctx.finalDice() + "->5"));
         });
     }
 
@@ -86,7 +86,7 @@ public final class StandardAbilities {
             if (self == null || self.finishRank > 0) return List.of();
             int delta = self.position < 15 ? 3 : -1;
             return List.of(new Effect(EffectType.MODIFY_MOVE, h, h, delta,
-                "blimp@seat" + h + ":" + delta));
+                "blimp@seat" + h + ":MODIFY_MOVE:" + delta));
         });
 
         // 黏液怪（他人）：其他选手主移动 −1，多个叠加
@@ -99,7 +99,7 @@ public final class StandardAbilities {
             // 每个在场黏液怪贡献 −1：由每个 handlerSeat 各自的 handler 产出一条
             int h = ctx.handlerSeat();
             return List.of(new Effect(EffectType.MODIFY_MOVE, h, actor, -1,
-                "gunk@seat" + h + ":-1"));
+                "gunk@seat" + h + ":MODIFY_MOVE:-1"));
         });
 
         // 野兔（自身）：主移动 +2；独自领先则跳过主移动
@@ -110,10 +110,10 @@ public final class StandardAbilities {
             if (self == null || self.finishRank > 0) return List.of();
             if (ctx.soleLeader() == self) {
                 return List.of(new Effect(EffectType.CANCEL_MOVE, h, h, 0,
-                    "hare@seat" + h + ":solo-lead-skip"));
+                    "hare@seat" + h + ":CANCEL_MOVE:solo-lead-skip"));
             }
             return List.of(new Effect(EffectType.MODIFY_MOVE, h, h, 2,
-                "hare@seat" + h + ":+2"));
+                "hare@seat" + h + ":MODIFY_MOVE:+2"));
         });
     }
 
@@ -127,15 +127,15 @@ public final class StandardAbilities {
             int h = ctx.handlerSeat();
             return List.of(
                 new Effect(EffectType.CANCEL_MOVE, h, actor, 0,
-                    "inchworm@seat" + h + ":cancel@seat" + actor),
-                new Effect(EffectType.SCORE, h, h, 1, "inchworm@seat" + h + ":+1"));
+                    "inchworm@seat" + h + ":CANCEL_MOVE:cancel@seat" + actor),
+                new Effect(EffectType.SCORE, h, h, 1, "inchworm@seat" + h + ":SCORE:+1"));
         });
 
         // 跟班（他人）：别人最终主骰为 6 时自己先 +2
         r.register("lackey", AbilityEvent.DICE_RESULT, ctx -> {
             if (!isOther(ctx) || ctx.finalDice() != 6) return List.of();
             int h = ctx.handlerSeat();
-            return List.of(new Effect(EffectType.SCORE, h, h, 2, "lackey@seat" + h + ":+2"));
+            return List.of(new Effect(EffectType.SCORE, h, h, 2, "lackey@seat" + h + ":SCORE:+2"));
         });
     }
 
@@ -149,7 +149,7 @@ public final class StandardAbilities {
             Integer actor = ctx.currentActor();
             if (actor == null) return List.of();
             return List.of(new Effect(EffectType.TRIP, h, actor, 0,
-                "banana@seat" + h + ":trip@seat" + actor));
+                "banana@seat" + h + ":TRIP:trip@seat" + actor));
         });
 
         // 半人马（被动）：被超越时后退 2 格（不越过起点）
@@ -161,7 +161,7 @@ public final class StandardAbilities {
             int delta = -Math.min(2, self.position);
             if (delta == 0) return List.of();
             return List.of(new Effect(EffectType.MOVE, h, h, delta,
-                "centaur@seat" + h + ":" + delta));
+                "centaur@seat" + h + ":MOVE:" + delta));
         });
     }
 
@@ -173,13 +173,13 @@ public final class StandardAbilities {
             Integer firedBy = ctx.abilityFiredBy();
             int h = ctx.handlerSeat();
             if (firedBy != null && h == firedBy) return List.of();
-            return List.of(new Effect(EffectType.SCORE, h, h, 1, "scoocher@seat" + h + ":+1"));
+            return List.of(new Effect(EffectType.SCORE, h, h, 1, "scoocher@seat" + h + ":SCORE:+1"));
         });
 
         // 西西弗斯赛前 +4
         r.register("sisyphus", AbilityEvent.BEFORE_RACE, ctx -> {
             int h = ctx.handlerSeat();
-            return List.of(new Effect(EffectType.SCORE, h, h, 4, "sisyphus@seat" + h + ":pre+4"));
+            return List.of(new Effect(EffectType.SCORE, h, h, 4, "sisyphus@seat" + h + ":SCORE:pre+4"));
         });
         // 西西弗斯（自身）：主骰为 6 则代替移动传送回起点并 −1 分
         r.register("sisyphus", AbilityEvent.DICE_RESULT, ctx -> {
@@ -187,10 +187,13 @@ public final class StandardAbilities {
             int h = ctx.handlerSeat();
             AbilityContext.Seat self = ctx.seat(h);
             List<Effect> out = new ArrayList<>();
+            // 规则是“代替移动”：必须取消本次主要移动，否则传送回起点后又走 6 格，看起来像没触发
+            out.add(new Effect(EffectType.CANCEL_MOVE, h, h, 0,
+                "sisyphus@seat" + h + ":CANCEL_MOVE:skip-main"));
             if (self != null && self.position != 0) {
-                out.add(new Effect(EffectType.MOVE_TO, h, h, 0, "sisyphus@seat" + h + ":warp0"));
+                out.add(new Effect(EffectType.MOVE_TO, h, h, 0, "sisyphus@seat" + h + ":MOVE_TO:warp0"));
             }
-            out.add(new Effect(EffectType.SCORE, h, h, -1, "sisyphus@seat" + h + ":-1"));
+            out.add(new Effect(EffectType.SCORE, h, h, -1, "sisyphus@seat" + h + ":SCORE:-1"));
             return out;
         });
 
@@ -199,7 +202,7 @@ public final class StandardAbilities {
             if (ctx.stopSpace() < 0 || ctx.occupants(ctx.stopSpace()).size() != 1) return List.of();
             int h = ctx.handlerSeat();
             return List.of(new Effect(EffectType.SCORE, h, h, 2,
-                "romantic@seat" + h + ":+2@" + ctx.stopSpace()));
+                "romantic@seat" + h + ":SCORE:+2@" + ctx.stopSpace()));
         });
     }
 }

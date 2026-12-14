@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
-import { getAllMatches, getRecentMatches, type RecentMatch } from '@/api/match'
+import { getAllMatches, type RecentMatch } from '@/api/match'
 import { updateProfile, uploadAvatar } from '@/api/user'
 import type { UpdateProfileBody } from '@/api/user'
 import { ZONES } from '@/constants/catalog'
@@ -103,25 +103,7 @@ const rules: FormRules = {
 /** 只读展示：登录账号不可修改（RuoYi 原生约束，改账号会破坏登录凭据） */
 const userName = computed(() => userStore.userInfo?.userName ?? '')
 
-// ---- 最近对局（战绩，全游戏共用接口） ----
-
-const recentMatches = ref<RecentMatch[]>([])
-const recentLoading = ref(false)
-
-async function loadRecent(): Promise<void> {
-  recentLoading.value = true
-  try {
-    const data = await getRecentMatches(5)
-    recentMatches.value = data.success ? (data.matches ?? []) : []
-  } catch {
-    // 战绩失败不打扰用户：按空列表展示
-    recentMatches.value = []
-  } finally {
-    recentLoading.value = false
-  }
-}
-
-// ---- 全部战局（分页） ----
+// ---- 战局记录（分页，全游戏共用接口） ----
 
 const allMatches = ref<RecentMatch[]>([])
 const allTotal = ref(0)
@@ -195,9 +177,8 @@ onMounted(() => {
       .map((s) => s.trim())
       .filter((s) => s.length > 0)
   }
-  void loadRecent()
   void loadAll()
-  // 首页「查看所有比赛记录」跳转过来时，直接定位到全部战局
+  // 首页「查看所有比赛记录」跳转过来时，直接定位到战局记录
   if (new URLSearchParams(window.location.search).get('view') === 'matches') {
     void nextTick(() => allCardRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
@@ -224,7 +205,6 @@ async function handleSubmit(): Promise<void> {
     await updateProfile(body)
     await userStore.fetchProfile()
     ElMessage.success('个人资料已保存')
-    router.push('/lobby')
   } catch (error) {
     ElMessage.error((error as Error).message || '保存失败，请重试')
   } finally {
@@ -236,12 +216,13 @@ async function handleSubmit(): Promise<void> {
 <template>
   <div class="profile-page">
     <img class="profile-logo theme-logo" :src="logoWordmark" alt="DiceGo" />
+
     <el-card class="profile-card">
       <template #header>
         <div class="profile-head">
           <h2 class="profile-title">个人资料</h2>
           <button type="button" class="btn btn-ghost btn-sm" @click="router.push('/lobby')">
-            ⬅ 回到大厅
+            <span aria-hidden="true">←</span> 返回大厅
           </button>
         </div>
       </template>
@@ -330,30 +311,10 @@ async function handleSubmit(): Promise<void> {
       </el-form>
     </el-card>
 
-    <el-card class="profile-card recent-card">
-      <template #header>
-        <h2 class="profile-title">最近对局</h2>
-      </template>
-
-      <div v-if="recentLoading" class="recent-empty">加载中…</div>
-      <div v-else-if="recentMatches.length === 0" class="recent-empty">
-        还没有对局记录，去大厅开一局吧
-      </div>
-      <ul v-else class="recent-list">
-        <li v-for="item in recentMatches" :key="item.matchNo" class="recent-item">
-          <span class="recent-game">{{ gameName(item.gameCode) }}</span>
-          <span class="recent-result" :class="{ win: item.win }">{{ resultText(item) }}</span>
-          <span class="recent-meta">
-            {{ item.playerCount }} 人 · {{ formatTime(item.endTime || item.startTime) }}
-          </span>
-        </li>
-      </ul>
-    </el-card>
-
     <el-card ref="allCardRef" class="profile-card all-card">
       <template #header>
         <div class="profile-head">
-          <h2 class="profile-title">全部战局 <small>共 {{ allTotal }} 场</small></h2>
+          <h2 class="profile-title">战局记录 <small>共 {{ allTotal }} 场</small></h2>
           <button type="button" class="btn btn-ghost btn-sm" :disabled="allLoading" @click="loadAll">
             {{ allLoading ? '加载中…' : '刷新' }}
           </button>
@@ -449,6 +410,63 @@ async function handleSubmit(): Promise<void> {
 .profile-title {
   margin: 0;
   font-size: 20px;
+  color: var(--ink);
+}
+
+/* ---- 按钮：与大厅同一套触感，但更轻、更圆润 ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ease),
+    box-shadow 0.18s var(--ease),
+    border-color 0.18s var(--ease),
+    color 0.18s var(--ease),
+    background 0.18s var(--ease);
+}
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.btn-ghost {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transform: translateY(-1px);
+}
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 /* ---- 头像上传 ---- */
@@ -565,41 +583,7 @@ async function handleSubmit(): Promise<void> {
   margin-top: 8px;
 }
 
-/* ---- 最近对局 ---- */
-.recent-card :deep(.el-card__body) {
-  padding-top: 8px;
-}
-
-.recent-empty {
-  padding: 12px 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.recent-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recent-item {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-}
-
-.recent-item:last-child {
-  border-bottom: none;
-}
-
-.recent-game {
-  font-weight: 600;
-}
-
+/* ---- 战局结果高亮（表格内复用） ---- */
 .recent-result {
   font-size: 13px;
   color: var(--muted);
@@ -610,9 +594,4 @@ async function handleSubmit(): Promise<void> {
   font-weight: 600;
 }
 
-.recent-meta {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
 </style>

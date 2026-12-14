@@ -79,13 +79,13 @@ export const router = createRouter({
       path: '/root',
       name: 'rootBoard',
       component: () => import('@/views/root/index.vue'),
-      meta: { requiresAuth: true, underConstruction: true },
+      meta: { requiresAuth: true },
     },
     {
       path: '/root/:roomId',
       name: 'rootGame',
       component: () => import('@/views/rootGame/index.vue'),
-      meta: { requiresAuth: true, underConstruction: true },
+      meta: { requiresAuth: true },
     },
     {
       path: '/design',

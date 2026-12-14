@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DiceGo · 桌游设计者功能原型</title>
+<!-- 复用项目自带的站酷庆科黄油体；相对路径指向字体 CSS，加载失败自动回退系统字体 -->
+<link rel="stylesheet" href="../boardgame-ui/src/assets/fonts/zcool-qingke-huangyou/index.css" />
+<style>
+:root,[data-theme='dark']{
+  --color-primary:#e94560;
+  --bg-gradient-start:#1a1a2e;
+  --bg-gradient-end:#16213e;
+  --panel:#20203a;--ink:#f2f0eb;--muted:#9aa0b4;--line:rgba(242,240,235,.16);
+  --input-bg:#151529;--accent-soft:rgba(233,69,96,.14);--accent-line:rgba(233,69,96,.4);
+  --accent-hover:rgba(233,69,96,.55);--ok:#42c88a;--ok-soft:rgba(66,200,138,.16);
+  --warn:#e8b04b;--warn-soft:rgba(232,176,75,.14);
+  --surface-2:rgba(32,32,58,.7);--surface-3:rgba(26,26,46,.8);
+  --radius:8px;--shadow:0 10px 30px -12px rgba(0,0,0,.6);
+  --font-display:'ZCOOL QingKe HuangYou','PingFang SC','Microsoft YaHei',sans-serif;
+}
+[data-theme='light']{
+  --color-primary:#d62e4a;
+  --bg-gradient-start:#f7f8fc;--bg-gradient-end:#e9ecf5;
+  --panel:#fff;--ink:#23233a;--muted:#6b7085;--line:rgba(35,35,58,.14);
+  --input-bg:#eef0f6;--accent-soft:rgba(214,46,74,.08);--accent-line:rgba(214,46,74,.32);
+  --accent-hover:rgba(214,46,74,.5);--ok:#16874b;--ok-soft:rgba(22,135,75,.12);
+  --warn:#a9761b;--warn-soft:rgba(169,118,27,.12);
+  --surface-2:rgba(255,255,255,.92);--surface-3:rgba(255,255,255,.95);
+  --shadow:0 12px 32px -14px rgba(20,24,48,.28);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  font-family:'Helvetica Neue','PingFang SC','Microsoft YaHei',Arial,sans-serif;
+  background:linear-gradient(135deg,var(--bg-gradient-start),var(--bg-gradient-end));
+  color:var(--ink);line-height:1.6;transition:background .25s,color .25s;
+}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 20px 80px}
+
+/* top bar */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.brand{font-family:var(--font-display);font-size:26px;letter-spacing:.5px}
+.brand b{color:var(--color-primary)}
+.top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.icon-btn,.seg-btn,.btn{
+  font-family:inherit;cursor:pointer;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface-2);color:var(--ink);padding:8px 14px;font-size:13px;transition:.18s;
+}
+.icon-btn:hover,.seg-btn:hover,.btn:hover{border-color:var(--color-primary)}
+.btn.primary{background:var(--color-primary);border-color:var(--color-primary);color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.badge-role{
+  display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted);background:var(--surface-2)
+}
+.badge-role.designer{border-color:var(--accent-line);background:var(--accent-soft);color:var(--color-primary);font-weight:600}
+.badge-role .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+/* demo panel */
+.demo-panel{
+  border:1px dashed var(--accent-line);background:var(--accent-soft);border-radius:var(--radius);
+  padding:14px 18px;margin-bottom:22px;font-size:13px
+}
+.demo-panel h3{margin:0 0 8px;font-family:var(--font-display);font-size:17px;color:var(--color-primary)}
+.demo-panel p{margin:0 0 12px;color:var(--muted)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg-btn.active{background:var(--color-primary);border-color:var(--color-primary);color:#fff;font-weight:600}
+
+/* address bar */
+.addr{display:flex;gap:8px;margin-bottom:22px}
+.addr input{
+  flex:1;background:var(--input-bg);border:1px solid var(--line);border-radius:var(--radius);
+  color:var(--ink);padding:10px 14px;font-family:ui-monospace,monospace;font-size:13px
+}
+.addr .btn{white-space:nowrap}
+
+/* panel / cards */
+.panel{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);margin-bottom:20px}
+.panel h2{margin:0 0 4px;font-family:var(--font-display);font-size:22px;font-weight:400}
+.panel .sub{margin:0 0 18px;color:var(--muted);font-size:13px}
+
+/* lobby entry card */
+.entry{
+  display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+  padding:20px 22px;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface-2);transition:.18s;cursor:pointer
+}
+.entry:hover{border-color:var(--color-primary)}
+.entry.designer-state{border-color:var(--accent-line);background:var(--accent-soft)}
+.entry-icon{font-size:30px;line-height:1}
+.entry-main{flex:1;min-width:220px}
+.entry-title{margin:0 0 4px;font-family:var(--font-display);font-size:21px}
+.entry-lede{margin:0;color:var(--muted);font-size:13px}
+.state-chip{display:inline-block;margin-top:8px;font-size:12px;padding:3px 10px;border-radius:999px}
+.state-chip.pending{background:var(--warn-soft);color:var(--warn)}
+.state-chip.rejected{background:var(--accent-soft);color:var(--color-primary)}
+.state-chip.designer{background:var(--ok-soft);color:var(--ok)}
+.entry-arrow{color:var(--color-primary);font-size:22px;font-weight:800}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0 22px}
+.stat{background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.stat .n{font-family:var(--font-display);font-size:30px;color:var(--color-primary)}
+.stat .l{font-size:12px;color:var(--muted)}
+
+/* tabs */
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+.tab{
+  background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);
+  padding:10px 16px;cursor:pointer;font-family:inherit;font-size:14px
+}
+.tab.active{color:var(--color-primary);border-bottom-color:var(--color-primary);font-weight:600}
+.tabpane{display:none}
+.tabpane.active{display:block}
+
+/* forms */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+.field input,.field textarea{
+  width:100%;background:var(--input-bg);border:1px solid var(--line);border-radius:var(--radius);
+  color:var(--ink);padding:10px 12px;font-family:inherit;font-size:14px;resize:vertical
+}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* list */
+.list{list-style:none;padding:0;margin:0}
+.list li{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface-3);margin-bottom:10px;font-size:14px
+}
+.list .meta{color:var(--muted);font-size:12px}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+
+/* modal */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;
+  align-items:center;justify-content:center;padding:20px;z-index:50
+}
+.overlay.show{display:flex}
+.modal{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+.modal h3{margin:0 0 4px;font-family:var(--font-display);font-size:22px}
+.modal .sub{margin:0 0 18px;color:var(--muted);font-size:13px}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+
+/* denied */
+.denied{text-align:center;padding:48px 20px}
+.denied .big{font-size:54px}
+.denied h2{font-family:var(--font-display);font-size:26px;margin:12px 0 6px}
+.denied p{color:var(--muted);margin:0 0 20px}
+
+.toast{
+  position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);
+  background:var(--panel);border:1px solid var(--accent-line);color:var(--ink);
+  padding:12px 20px;border-radius:var(--radius);box-shadow:var(--shadow);
+  font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:80
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.note{font-size:12px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+
+/* main nav */
+.main-nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:22px;flex-wrap:wrap}
+.main-nav button{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:10px 18px;cursor:pointer;font-family:inherit;font-size:14px;transition:.18s}
+.main-nav button:hover{color:var(--ink)}
+.main-nav button.active{color:var(--color-primary);border-bottom-color:var(--color-primary);font-weight:600}
+
+/* profile */
+.user-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.avatar{width:66px;height:66px;border-radius:50%;background:var(--accent-soft);border:1px solid var(--accent-line);display:flex;align-items:center;justify-content:center;font-size:30px}
+.user-head h2{margin:0;font-family:var(--font-display);font-size:24px;font-weight:400}
+.user-head .sub{margin:4px 0 0}
+.stepper{display:flex;gap:10px;margin:20px 0;flex-wrap:wrap}
+.step{flex:1;min-width:150px;border:1px solid var(--line);border-radius:var(--radius);padding:14px;background:var(--surface-3);font-size:13px;color:var(--muted)}
+.step b{display:block;font-size:14px;margin-bottom:4px;color:var(--ink)}
+.step.done{border-color:var(--ok);color:var(--ok)}
+.step.current{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.step.fail{border-color:var(--color-primary);color:var(--color-primary);background:var(--accent-soft)}
+.reason-box{background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius);padding:14px;font-size:14px}
+.reason-box .who{color:var(--muted);font-size:12px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div class="brand">Dice<b>Go</b> <span style="font-size:13px;color:var(--muted);font-family:inherit">桌游平台</span></div>
+    <div class="top-actions">
+      <span id="topRole" class="badge-role"><span class="dot"></span>普通用户</span>
+      <button class="icon-btn" id="themeBtn" title="切换明暗主题">◐ 主题</button>
+    </div>
+  </header>
+
+  <!-- 主导航：模拟真实项目的顶部路由入口 -->
+  <nav class="main-nav" id="mainNav">
+    <button data-nav="/lobby">大厅</button>
+    <button data-nav="/profile">个人中心</button>
+    <button data-nav="/design">设计工作台</button>
+    <button data-nav="/admin">管理后台</button>
+  </nav>
+
+  <!-- 演示控制条：真实项目里没有，仅用于让你快速预览四种身份状态 -->
+  <div class="demo-panel">
+    <h3>原型演示控制台（非真实界面）</h3>
+    <p>切换身份以预览各状态下大厅入口与设计者专属页的表现。状态保存在浏览器 localStorage，刷新不丢。</p>
+    <div class="seg" id="identitySeg">
+      <button class="seg-btn" data-id="common">普通用户（未申请）</button>
+      <button class="seg-btn" data-id="pending">审核中</button>
+      <button class="seg-btn" data-id="rejected">已拒绝</button>
+      <button class="seg-btn" data-id="designer">桌游设计者</button>
+    </div>
+  </div>
+
+  <!-- 地址栏：演示路由守卫 -->
+  <div class="addr">
+    <input id="addrInput" value="/lobby" aria-label="模拟地址栏" />
+    <button class="btn primary" id="goBtn">前往</button>
+  </div>
+
+  <div id="app"><!-- 视图由 JS 渲染 --></div>
+
+</div>
+
+<!-- 申请弹窗 -->
+<div class="overlay" id="applyOverlay">
+  <div class="modal">
+    <h3>申请成为桌游设计者</h3>
+    <p class="sub">填写申请理由，提交后进入「审核中」状态（原型中由控制台模拟管理员审核）。</p>
+    <div class="field">
+      <label for="reason">申请理由</label>
+      <textarea id="reason" rows="5" placeholder="例如：我设计过多款卡牌游戏，希望在本平台发布并参与数值模拟……"></textarea>
+      <div class="hint" id="reasonHint">至少 10 个字</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="applyCancel">取消</button>
+      <button class="btn primary" id="applySubmit">提交申请</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 状态层：localStorage 模拟后端 ============ */
+const KEY='dicego:designer:demo';
+const defaults={identity:'common',reason:'',rejectReason:'作品描述不够完整，请补充机制说明后重新提交。',drafts:[{name:'卡牌构筑草案 v1',updated:'2026-12-13 21:40'},{name:'骰子驱动原型',updated:'2026-12-11 15:02'}],works:[{name:'《齿轮与齿轮》',status:'APPROVED',submitTime:'2026-12-10 10:20',auditNote:'机制完整，准予上架',auditTime:'2026-12-11 09:15'},{name:'《深海拾荒》',status:'PENDING',submitTime:'2026-12-13 16:40'}],auditLog:[]};
+let state=load();
+function load(){try{return Object.assign({},defaults,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {...defaults}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+
+const ROLE_LABEL={common:'普通用户',pending:'普通用户 · 审核中',rejected:'普通用户 · 申请未通过',designer:'桌游设计者'};
+
+/* ============ 视图渲染 ============ */
+function render(){
+  renderTop();renderSeg();
+  const view=(location.hash||'#/lobby').replace('#','');
+  const app=document.getElementById('app');
+  document.getElementById('addrInput').value=view;
+  document.querySelectorAll('#mainNav button').forEach(b=>b.classList.toggle('active',b.dataset.nav===view));
+  if(view==='/design'){
+    if(state.identity==='designer'){app.innerHTML=designerView();bindDesigner()}
+    else{app.innerHTML=deniedView();bindDenied()}
+  }else if(view==='/profile'){
+    app.innerHTML=profileView();bindProfile()
+  }else if(view==='/admin'){
+    app.innerHTML=adminView();bindAdmin()
+  }else{
+    app.innerHTML=lobbyView();bindLobby()
+  }
+}
+function renderTop(){
+  const el=document.getElementById('topRole');
+  const isDesigner=state.identity==='designer';
+  el.className='badge-role'+(isDesigner?' designer':'');
+  el.innerHTML='<span class="dot"></span>'+ROLE_LABEL[state.identity];
+}
+function renderSeg(){
+  document.querySelectorAll('#identitySeg .seg-btn').forEach(b=>{
+    b.classList.toggle('active',b.dataset.id===state.identity)
+  })
+}
+
+function lobbyView(){
+  const id=state.identity;
+  let chip='',title='桌游设计助手',lede='样本 · 机制 · 数值模拟工作台',icon='🎲',action='';
+  if(id==='common'){
+    chip='';lede='想把你脑子里的点子变成能玩的游戏？申请成为桌游设计者。';
+    action='<button class="btn primary" id="applyBtn">申请成为桌游设计者 ➜</button>';
+  }else if(id==='pending'){
+    chip='<span class="state-chip pending">● 申请审核中</span>';
+    lede='你的申请已提交，管理员审核通过后将解锁设计者专属页面。';
+    action='<button class="btn" disabled>审核中，请稍候…</button>';
+  }else if(id==='rejected'){
+    chip='<span class="state-chip rejected">● 申请未通过</span>';
+    lede='原因：'+state.rejectReason;
+    action='<button class="btn primary" id="applyBtn">重新申请 ➜</button>';
+  }else{
+    chip='<span class="state-chip designer">● 已认证设计者</span>';
+    lede='进入设计者专属工作台：草稿、作品投稿、数值模拟一站式管理。';
+    action='<button class="btn primary" id="enterBtn">进入设计者工作台 ➜</button>';
+  }
+  return `
+  <section class="panel">
+    <h2>大厅 · 桌游分区</h2>
+    <p class="sub">这里原本是「七分区游戏列表 + 桌游设计助手」入口，本原型只展示与设计者相关的入口卡片。</p>
+    <div class="entry ${id==='designer'?'designer-state':''}">
+      <div class="entry-icon">${icon}</div>
+      <div class="entry-main">
+        <p class="entry-title">${title}</p>
+        <p class="entry-lede">${lede}</p>
+        ${chip}
+      </div>
+      ${action}
+      <span class="entry-arrow" aria-hidden="true">➜</span>
+    </div>
+    ${id==='designer'?`<div class="note">当前身份可访问专属路由 <code>/design</code>。点击下方按钮或地址栏前往。</div>`:''}
+  </section>`;
+}
+
+function deniedView(){
+  return `
+  <section class="panel denied">
+    <div class="big">🚫</div>
+    <h2>无权访问设计者专属页</h2>
+    <p>路由守卫拦截：<b>/design</b> 需要「桌游设计者」身份。请先在大厅提交申请并通过审核。</p>
+    <button class="btn primary" id="backBtn">返回大厅</button>
+  </section>`;
+}
+
+function profileView(){
+  const id=state.identity;
+  const badge=id==='designer'?'<span class="badge-role designer"><span class="dot"></span>桌游设计者</span>':'<span class="badge-role"><span class="dot"></span>普通用户</span>';
+  // 申请进度四步：提交申请 → 管理员审核 → 获得身份 → 专属权益
+  let step2='',step3='',step4='';
+  if(id==='common'){step2='<div class="step">② 管理员审核</div>';step3='<div class="step">③ 获得身份</div>';step4='<div class="step">④ 专属权益</div>'}
+  else if(id==='pending'){step2='<div class="step current"><b>② 管理员审核</b>审核中…</div>';step3='<div class="step">③ 获得身份</div>';step4='<div class="step">④ 专属权益</div>'}
+  else if(id==='rejected'){step2='<div class="step fail"><b>② 管理员审核</b>未通过</div>';step3='<div class="step">③ 获得身份</div>';step4='<div class="step">④ 专属权益</div>'}
+  else{step2='<div class="step done"><b>② 管理员审核</b>✓ 已通过</div>';step3='<div class="step done"><b>③ 获得身份</b>✓ 桌游设计者</div>';step4='<div class="step done"><b>④ 专属权益</b>✓ 已解锁</div>'}
+  let statusBlock='';
+  if(id==='common')statusBlock=`<div class="reason-box"><div class="who">身份状态</div>你还没有申请成为桌游设计者。<div style="margin-top:10px"><button class="btn primary" id="profileApply">立即申请 ➜</button></div></div>`;
+  else if(id==='pending')statusBlock=`<div class="reason-box"><div class="who">申请理由 · 审核中</div>${state.reason||'（无）'}</div>`;
+  else if(id==='rejected')statusBlock=`<div class="reason-box" style="border-color:var(--color-primary)"><div class="who" style="color:var(--color-primary)">审核未通过原因</div>${state.rejectReason}<div style="margin-top:10px"><button class="btn primary" id="profileApply">重新申请 ➜</button></div></div>`;
+  else statusBlock=`<div class="reason-box" style="border-color:var(--ok)"><div class="who" style="color:var(--ok)">已认证 · 桌游设计者</div>你可进入专属工作台管理草稿、投稿作品，并使用数值模拟工具。</div>`;
+  return `
+  <section class="panel">
+    <h2>个人中心</h2><p class="sub">展示身份徽章与申请状态（对应清单 C6）。</p>
+    <div class="user-head">
+      <div class="avatar">🎲</div>
+      <div><h2>测试玩家 ${badge}</h2><p class="sub">加入时间 2026-12-01 · 累计模拟 128 次</p></div>
+    </div>
+    <div class="stepper">
+      <div class="step done"><b>① 提交申请</b>已填写理由</div>
+      ${step2}${step3}${step4}
+    </div>
+    ${statusBlock}
+    <div class="note">真实项目中「提交申请/审核结果」来自后端接口，本原型用 localStorage 模拟。</div>
+  </section>`;
+}
+
+function adminView(){
+  /* --- tab1：身份申请 --- */
+  const id=state.identity;
+  let idRows='';
+  if(id==='pending'){
+    idRows=`<li><span><b>测试玩家</b><div class="meta">申请理由：${state.reason||'（无）'}</div></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="approveBtn">通过</button>
+        <button class="btn" id="rejectBtn">拒绝</button>
+      </span></li>`;
+  }else if(id==='designer'){
+    idRows='<li><span><b>测试玩家</b><div class="meta">审核已通过</div></span><span class="tag ok">已通过</span></li>';
+  }else if(id==='rejected'){
+    idRows=`<li><span><b>测试玩家</b><div class="meta">拒绝原因：${state.rejectReason}</div></span><span class="tag">已拒绝</span></li>`;
+  }else{
+    idRows='<li class="meta">暂无待审核申请。切到「普通用户」在大厅提交申请后回到这里审核。</li>';
+  }
+
+  /* --- tab2：作品投稿 --- */
+  const workRows=state.works.length?state.works.map((w,i)=>{
+    let tagCls='',tagTxt='',ops='';
+    if(w.status==='PENDING'){
+      tagTxt='待审核';
+      ops=`<span style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn primary" data-work-ap="${i}">通过</button>
+        <button class="btn" data-work-rj="${i}">拒绝</button></span>`;
+    }else if(w.status==='APPROVED'){tagCls='ok';tagTxt='已上架';ops='<span class="tag ok">✓ 已上架</span>'}
+    else{tagTxt='已拒绝';ops='<span class="tag">已拒绝</span>'}
+    const meta=w.status==='PENDING'?`投稿于 ${w.submitTime||'—'}`:`投稿 ${w.submitTime||'—'} · 审核 ${w.auditTime||'—'}${w.auditNote?' · 意见：'+w.auditNote:''}`;
+    return `<li><span><b>${w.name}</b><div class="meta">${meta}</div></span><span style="display:flex;align-items:center;gap:8px"><span class="tag ${tagCls}">${tagTxt}</span>${ops}</span></li>`
+  }).join(''):'<li class="meta">暂无投稿。</li>';
+
+  /* --- tab3：审核日志 --- */
+  const logRows=state.auditLog.length?state.auditLog.slice().reverse().map(l=>`
+    <li><span><b>${l.type==='identity'?'身份申请':'作品投稿'}</b> · ${l.target}
+      <div class="meta">${l.action==='approve'?'通过':'拒绝'} · ${l.time}${l.note?' · 意见：'+l.note:''}</div></span>
+      <span class="tag ${l.action==='approve'?'ok':''}">${l.action==='approve'?'✓ 通过':'✕ 拒绝'}</span></li>`).join(''):'<li class="meta">暂无审核记录。执行一次通过/拒绝后会留痕。</li>';
+
+  return `
+  <section class="panel">
+    <h2>审核中心</h2>
+    <p class="sub">超管审核入口：身份申请 + 作品投稿，审核留痕（对应清单 B3 / B5 / D3）。原型里直接改本地状态。</p>
+    <div class="tabs" id="adminTabs">
+      <button class="tab active" data-tab="aidentity">身份申请</button>
+      <button class="tab" data-tab="aworks">作品投稿</button>
+      <button class="tab" data-tab="alog">审核日志</button>
+    </div>
+    <div class="tabpane active" data-pane="aidentity"><ul class="list">${idRows}</ul>
+      <div class="note">演示闭环：普通用户提交 → 审核中 → 这里通过/拒绝 → 回大厅/工作台查看结果。</div></div>
+    <div class="tabpane" data-pane="aworks"><ul class="list">${workRows}</ul>
+      <div class="note">通过 → 状态变「已上架」并写入审核意见；拒绝 → 变「已拒绝」。投稿人在工作台可看到结果。</div></div>
+    <div class="tabpane" data-pane="alog"><ul class="list">${logRows}</ul></div>
+  </section>`;
+}
+
+function designerView(){
+  return `
+  <section class="panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div>
+        <h2>设计者工作台 <span class="badge-role designer" style="vertical-align:middle"><span class="dot"></span>桌游设计者</span></h2>
+        <p class="sub" style="margin:6px 0 0">欢迎回来，设计者。这里是你专属的创作空间。</p>
+      </div>
+      <button class="btn" id="backBtn">← 返回大厅</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="n">${state.works.length}</div><div class="l">投稿作品</div></div>
+      <div class="stat"><div class="n">${state.drafts.length}</div><div class="l">云端草稿</div></div>
+      <div class="stat"><div class="n">128</div><div class="l">累计模拟次数</div></div>
+      <div class="stat"><div class="n">Lv.2</div><div class="l">设计者等级</div></div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="drafts">我的草稿</button>
+      <button class="tab" data-tab="works">作品投稿</button>
+      <button class="tab" data-tab="tools">设计助手</button>
+      <button class="tab" data-tab="guide">身份权益</button>
+    </div>
+
+    <div class="tabpane active" data-pane="drafts">
+      <div class="row" style="margin-bottom:14px">
+        <input id="newDraft" placeholder="新草稿名称" style="flex:1;min-width:200px;background:var(--input-bg);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);padding:10px 12px" />
+        <button class="btn primary" id="addDraft">+ 新建草稿</button>
+      </div>
+      <ul class="list" id="draftList"></ul>
+      <div class="note">草稿保存在 localStorage，替代原工作台「刷新即走」的内存草案（对应清单 D1）。</div>
+    </div>
+
+    <div class="tabpane" data-pane="works">
+      <div class="field">
+        <label>作品名称</label><input id="workName" placeholder="例如：《齿轮与齿轮》" />
+      </div>
+      <div class="field">
+        <label>游戏文档（YAML）</label>
+        <textarea id="workYaml" rows="4" placeholder="粘贴经设计助手校验通过的游戏文档……"></textarea>
+      </div>
+      <button class="btn primary" id="submitWork">提交审核</button>
+      <ul class="list" id="workList" style="margin-top:18px"></ul>
+      <div class="note">审核通过后由管理员写入样本库 / 游戏目录，打通「设计→上架」（对应清单 D3）。</div>
+    </div>
+
+    <div class="tabpane" data-pane="tools">
+      <p class="sub">复用已有 /design 工作台能力（原型仅展示占位）。</p>
+      <div class="stats" style="margin-top:4px">
+        <div class="stat"><div class="n" style="font-size:20px">① 关键词重组</div><div class="l">关键词 → 机制草案</div></div>
+        <div class="stat"><div class="n" style="font-size:20px">② 样本 / 机制库</div><div class="l">速查与复用</div></div>
+        <div class="stat"><div class="n" style="font-size:20px">③ 数值模拟</div><div class="l">run / sweep</div></div>
+      </div>
+    </div>
+
+    <div class="tabpane" data-pane="guide">
+      <ul class="list">
+        <li><span>进入设计者专属页 <span class="meta">/design</span></span><span class="tag ok">已解锁</span></li>
+        <li><span>云端草稿保存</span><span class="tag ok">已解锁</span></li>
+        <li><span>作品投稿与上架</span><span class="tag ok">已解锁</span></li>
+        <li><span>设计者等级与作品集主页</span><span class="tag">后续版本</span></li>
+        <li><span>模拟报告分享 / 配额</span><span class="tag">后续版本</span></li>
+      </ul>
+    </div>
+  </section>`;
+}
+
+/* ============ 列表渲染 ============ */
+function renderDrafts(){
+  const ul=document.getElementById('draftList');if(!ul)return;
+  ul.innerHTML=state.drafts.length?state.drafts.map((d,i)=>`
+    <li><span>${d.name}<div class="meta">更新于 ${d.updated}</div></span>
+    <button class="btn" data-del-draft="${i}">删除</button></li>`).join(''):'<li class="meta">暂无草稿</li>';
+  ul.querySelectorAll('[data-del-draft]').forEach(b=>b.onclick=()=>{
+    state.drafts.splice(Number(b.dataset.delDraft),1);save();renderDrafts();toast('草稿已删除')
+  })
+}
+function renderWorks(){
+  const ul=document.getElementById('workList');if(!ul)return;
+  ul.innerHTML=state.works.length?state.works.map(w=>{
+    const txt=w.status==='APPROVED'?'已上架':w.status==='REJECTED'?'已拒绝':'审核中';
+    const meta=w.status==='PENDING'?`投稿于 ${w.submitTime||'—'}`:(`审核 ${w.auditTime||'—'}${w.auditNote?' · 意见：'+w.auditNote:''}`);
+    return `<li><span>${w.name}<div class="meta">${meta}</div></span><span class="tag ${w.status==='APPROVED'?'ok':''}">${txt}</span></li>`
+  }).join(''):'<li class="meta">暂无投稿</li>'
+}
+
+/* ============ 事件绑定 ============ */
+function bindLobby(){
+  const a=document.getElementById('applyBtn');if(a)a.onclick=openApply;
+  const e=document.getElementById('enterBtn');if(e)e.onclick=()=>nav('/design');
+}
+function bindDenied(){const b=document.getElementById('backBtn');if(b)b.onclick=()=>nav('/lobby')}
+function bindProfile(){const a=document.getElementById('profileApply');if(a)a.onclick=openApply}
+function logAudit(type,target,action,note){
+  state.auditLog.push({type,target,action,note:note||'',time:now()});
+}
+function bindAdmin(){
+  // tab 切换
+  document.querySelectorAll('#adminTabs .tab').forEach(t=>t.onclick=()=>{
+    document.querySelectorAll('#adminTabs .tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.querySelector('[data-pane="'+t.dataset.tab+'"]').classList.add('active');
+  });
+  // 身份申请审核
+  const ap=document.getElementById('approveBtn');
+  if(ap)ap.onclick=()=>{state.identity='designer';logAudit('identity','测试玩家','approve','身份申请通过');save();render();toast('已通过：授予桌游设计者身份')};
+  const rj=document.getElementById('rejectBtn');
+  if(rj)rj.onclick=()=>{state.identity='rejected';logAudit('identity','测试玩家','reject',state.rejectReason);save();render();toast('已拒绝身份申请')};
+  // 作品投稿审核
+  document.querySelectorAll('[data-work-ap]').forEach(b=>b.onclick=()=>{
+    const i=Number(b.dataset.workAp),w=state.works[i];
+    w.status='APPROVED';w.auditTime=now();w.auditNote='内容合规，准予上架';
+    logAudit('work',w.name,'approve',w.auditNote);save();render();toast('作品已通过并上架')
+  });
+  document.querySelectorAll('[data-work-rj]').forEach(b=>b.onclick=()=>{
+    const i=Number(b.dataset.workRj),w=state.works[i];
+    w.status='REJECTED';w.auditTime=now();w.auditNote='规则描述需补充后重投';
+    logAudit('work',w.name,'reject',w.auditNote);save();render();toast('作品已拒绝')
+  });
+}
+function bindDesigner(){
+  const b=document.getElementById('backBtn');if(b)b.onclick=()=>nav('/lobby');
+  document.querySelectorAll('#tabs .tab').forEach(t=>t.onclick=()=>{
+    document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.querySelector('[data-pane="'+t.dataset.tab+'"]').classList.add('active');
+  });
+  renderDrafts();renderWorks();
+  document.getElementById('addDraft').onclick=()=>{
+    const v=document.getElementById('newDraft').value.trim();if(!v){toast('请输入草稿名称');return}
+    state.drafts.unshift({name:v,updated:now()});save();document.getElementById('newDraft').value='';renderDrafts();toast('草稿已保存')
+  };
+  document.getElementById('submitWork').onclick=()=>{
+    const n=document.getElementById('workName').value.trim();
+    if(!n){toast('请输入作品名称');return}
+    state.works.unshift({name:n,status:'PENDING',submitTime:now()});save();
+    document.getElementById('workName').value='';document.getElementById('workYaml').value='';
+    renderWorks();toast('已提交，等待审核')
+  }
+}
+
+function nav(path){location.hash='#'+path;render()}
+function now(){
+  const d=new Date(),p=x=>String(x).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())
+}
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)
+}
+function openApply(){
+  document.getElementById('reason').value=state.reason||'';
+  document.getElementById('applyOverlay').classList.add('show')
+}
+function closeApply(){document.getElementById('applyOverlay').classList.remove('show')}
+
+/* ============ 全局控件 ============ */
+document.querySelectorAll('#identitySeg .seg-btn').forEach(b=>b.onclick=()=>{
+  state.identity=b.dataset.id;save();render();toast('身份切换为：'+ROLE_LABEL[state.identity])
+});
+document.getElementById('themeBtn').onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme')||'dark';
+  document.documentElement.setAttribute('data-theme',cur==='dark'?'light':'dark')
+};
+document.getElementById('goBtn').onclick=()=>{
+  let p=document.getElementById('addrInput').value.trim()||'/lobby';
+  if(!p.startsWith('/'))p='/'+p;nav(p)
+};
+document.querySelectorAll('#mainNav button').forEach(b=>b.onclick=()=>nav(b.dataset.nav));
+document.getElementById('applyCancel').onclick=closeApply;
+document.getElementById('applySubmit').onclick=()=>{
+  const v=document.getElementById('reason').value.trim();
+  if(v.length<10){document.getElementById('reasonHint').style.color='var(--color-primary)';toast('申请理由至少 10 个字');return}
+  state.reason=v;state.identity='pending';save();closeApply();render();toast('申请已提交，进入审核中')
+};
+document.getElementById('applyOverlay').onclick=e=>{if(e.target.id==='applyOverlay')closeApply()};
+window.addEventListener('hashchange',render);
+
+/* init theme from system preference, default dark like the real app */
+document.documentElement.setAttribute('data-theme','dark');
+render();
+</script>
+</body>
+</html>

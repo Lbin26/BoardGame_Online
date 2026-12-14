@@ -25,8 +25,9 @@ export interface Game {
  * 施工中游戏：一律不可进入，且卡片标记「施工中」。
  * 即使后端 game_definition 仍返回 playable=1，也会在映射层强制下线，
  * 避免数据库迁移延迟导致用户点进半成品板块。
+ * 茂林源记已解锁；集合留空作为后续新游戏临时下线的通用开关。
  */
-export const UNDER_CONSTRUCTION_KEYS = new Set(['root'])
+export const UNDER_CONSTRUCTION_KEYS = new Set<string>()
 
 export function isUnderConstruction(gameKey: unknown): boolean {
   return typeof gameKey === 'string' && UNDER_CONSTRUCTION_KEYS.has(gameKey)
@@ -165,9 +166,8 @@ export const GAMES: Game[] = [
     key: 'root',
     name: '茂林源记 Root',
     zone: 'strategy',
-    playable: false,
-    statusText: '施工中',
-    desc: '施工中 · 森林夺权 · 不对称派系 · 2-4 人',
+    playable: true,
+    desc: '森林夺权 · 不对称派系 · 2-4 人',
     story: '猫侯爵的伐木场吞食森林，鹰王朝垂涎旧日的王座，林地联盟在树根间点燃反抗，流浪者在各方之间穿行。四股势力以完全不同的方式争夺同一片林地——谁先把自己的旗帜插满森林，谁就是这里新的律法。',
     players: 4,
     mechanisms: ['不对称派系', '长线布局', '资源运营', '领地控制'],

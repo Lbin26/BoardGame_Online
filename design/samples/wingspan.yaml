@@ -1,0 +1,73 @@
+schemaVersion: 1
+meta:
+  key: wingspan
+  name: 展翅翱翔
+  players: { min: 1, max: 5 }
+  durationMin: 60
+  targetWeight: 3
+  zone: strategy
+mechanisms:
+  - engine-building
+  - card-driven
+  - set-collection
+  - worker-placement
+components:
+  resources:
+    - key: food
+      name: 食物
+    - key: egg
+      name: 鸟蛋
+  dice:
+    - key: birdfeeder
+      faces: [food, food, food, food, food, egg]
+      count: 5
+turnStructure:
+  phases:
+    - key: action
+      name: 四选一行动
+      summary: 每回合用 1 个行动方块做其一——获取食物（掷食盒骰）、产蛋、抽鸟牌、打出鸟牌（支付食物+蛋成本到对应栖息地）。
+    - key: power
+      name: 触发鸟类能力
+      summary: 棕/白/粉能力在对应行动后触发，形成连锁引擎（_draw 牌、产蛋、取食、藏牌等）。
+    - key: roundEnd
+      name: 回合目标结算
+      summary: 4 轮，每人每轮 8 个行动方块用完即结算当轮目标；4 轮后总分最高者胜。
+subsystems:
+  economy:
+    resources: [food, egg]
+    initial: { food: 5, egg: 0 }
+    perTurn:
+      - { resource: food, produce: 2, consume: 0 }
+      - { resource: egg, produce: 1, consume: 0 }
+    actions:
+      - { key: playBird, cost: { food: 2, egg: 1 }, gain: {}, vp: 2 }
+      - { key: layEgg, cost: { food: 1 }, gain: { egg: 1 }, vp: 0 }
+      - { key: drawBird, cost: { food: 1 }, gain: {}, vp: 0 }
+    stallK: 3
+  scoring:
+    endTrigger: 4 轮结束→结算鸟卡印分、奖励卡、回合目标、鸟蛋/囤食/藏牌各 1 分，最高分胜（平局共享）。
+    vpSources:
+      - key: birds
+        name: 鸟卡印分
+        description: 每张鸟卡印制 VP。
+      - key: bonuses
+        name: 奖励卡/回合目标
+        description: 奖励卡与每轮目标分。
+      - key: tableau
+        name: 桌面陈列分
+        description: 鸟身上的蛋、囤积的食物、藏牌每张各 1 分。
+analysis:
+  whyFun: 卡牌驱动的引擎构建标杆。170 张鸟卡各有颜色/栖息地/蛋成本/能力，玩家在森林/草原/湿地三列搭建"打出鸟→触发能力→更容易打下一只鸟"的连锁。四个行动抢同一套方块预算（每轮 8 个），产出/产蛋/抽牌/打鸟互相争资源，形成清晰的引擎节奏。每轮目标与奖励卡提供多轨道得分，让不同鸟种路线都能获胜。主题（观鸟）与机制高度贴合。
+  remixable:
+    - 卡牌即引擎节点——鸟卡同时是分数、成本与能力触发器，可借鉴到 card-driven 引擎的"打出即装机"设计。
+    - 颜色能力分类——棕（打出时）/白（行动时）/粉（回合末）能力绑定触发时机，可借鉴到能力的时机分层组织。
+    - 行动的方块预算——每轮 8 个行动方块在四类行动间分配，可借鉴到 action-point-allocation 的轮次预算。
+    - 多轨道计分——鸟卡/奖励卡/回合目标/陈列物各计分，让多样路线可胜；可借鉴到 set-collection 的多目标收敛。
+    - 骰塔取食——定制骰子放入鸟食塔随机产出，把轻随机注入经济起点；可借鉴到资源获取的温和随机化。
+  pitfalls: 重开性依赖卡组洗牌与鸟池随机；卡多带来的分析瘫痪对新手不友好；单人有 Automa 对手，多人互动偏弱（轻度互动）。本档案 economy 用每回合食物+2/蛋+1 的静态近似，真实骰塔产出概率、能力连锁、每轮目标与栖息地成本差异未展开；鸟卡颜色/能力分布为约值，精确平衡需配置驱动模拟。
+  sources:
+    - title: Stonemaier Games - Wingspan（1~5 人/40~70 分、4 轮 × 8 行动方块、四类行动、三栖息地、170 鸟卡、5 定制骰、计分构成）
+      url: https://stonemaiergames.com/games/wingspan
+    - title: Wingspan 规则书（鸟卡/奖励卡/回合目标/蛋/囤食/藏牌计分、每轮结束条件、起始 5 鸟卡+5 食物、骰塔取食）
+      url: https://tesera.ru/images/items/1360145/WS_Rulebook_r13_LR.pdf
+  confidence: medium

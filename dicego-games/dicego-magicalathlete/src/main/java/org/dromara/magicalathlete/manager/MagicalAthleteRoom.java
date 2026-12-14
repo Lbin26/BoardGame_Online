@@ -467,7 +467,9 @@ public class MagicalAthleteRoom extends GameRoom {
     }
 
     private List<String> optionalOptionsFor(int seat) {
-        String key = activeKeys.get(seat);
+        // 复制类选手实际用的是委托后的能力（模仿猫/蛋蛋/双胞胎），选项必须按生效 key 生成，
+        // 否则复制到天才/火箭/人字拖时前端不给按钮，handler 里的意图判定永远不满足。
+        String key = race == null ? activeKeys.get(seat) : race.effectiveKeyOfLane(seat);
         if (key == null) return List.of();
         return switch (key) {
             case "legs", "rocket_scientist", "cheerleader" -> List.of("USE_PRIMARY");
@@ -512,13 +514,25 @@ public class MagicalAthleteRoom extends GameRoom {
         // 服务端掷骰（D4）：重掷类在服务端完成，弃用点数不进入能力链。
         // 魔术师最多重掷两次（共 3 次取最后）、骰子商人一次（共 2 次取最后），需玩家声明启用。
         int dice = 1 + random.nextInt(6);
-        String key = activeKeys.get(lane);
+        String key = race.effectiveKeyOfLane(lane);
+        List<String> sideEffects = new ArrayList<>();
         int rerolls = 0;
         if (!auto && intent.usePrimary()) {
             if ("magician".equals(key)) rerolls = 2;
             else if ("dicemonger".equals(key)) rerolls = 1;
         }
         for (int i = 0; i < rerolls; i++) dice = 1 + random.nextInt(6);
+        if (rerolls > 0) {
+            sideEffects.add("ABILITY:" + key + "@seat" + lane + ":SCORE:reroll");
+            // 骰子商人：别人重掷时自己 +1（先于新骰结算）；用生效 key，复制来的能力同样触发
+            for (RaceSession.RacerState s : race.racers()) {
+                if (s.seatNo() == lane) continue;
+                if ("dicemonger".equals(race.effectiveKeyOfLane(s.seatNo()))) {
+                    sideEffects.addAll(race.awardAbilityScore(s.seatNo(), 1,
+                        "dicemonger@seat" + s.seatNo() + ":SCORE:+1@reroll"));
+                }
+            }
+        }
 
         RaceSession.RollOutcome out = race.roll(lane, dice, intent);
         if (!out.ok()) {
@@ -528,9 +542,16 @@ public class MagicalAthleteRoom extends GameRoom {
             };
         }
         int ownerSeat = variant.seatOfLane(lane);
+        List<String> mergedEffects = new ArrayList<>(sideEffects);
+        mergedEffects.addAll(out.effects());
+        List<String> mergedChain = new ArrayList<>();
+        for (String e : sideEffects) {
+            if (e.startsWith("ABILITY:")) mergedChain.add(e.substring("ABILITY:".length()));
+        }
+        mergedChain.addAll(out.abilityChain());
         this.lastDice = dice;
         this.diceSeatNo = ownerSeat;
-        this.lastEffects = out.effects();
+        this.lastEffects = List.copyOf(mergedEffects);
 
         Settlement settlement = null;
         if (out.raceFinished()) {
@@ -539,9 +560,9 @@ public class MagicalAthleteRoom extends GameRoom {
             resetDeadline(TURN_TIMEOUT_MS);
         }
         touch();
-        return new RollOutcome(true, RollResult.SUCCESS, ownerSeat, dice, out.effects(),
+        return new RollOutcome(true, RollResult.SUCCESS, ownerSeat, dice, mergedEffects,
             out.reason() == RaceSession.RollReason.TRIPPED_SKIP, settlement,
-            out.abilityChain(), out.chainTruncated());
+            mergedChain, out.chainTruncated());
     }
 
     /** 第二名冲线 → 按本场奖牌面值记分 → 进入下一场暗选或终局 */

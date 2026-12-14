@@ -101,8 +101,8 @@ class AbilityPipelineTest {
         EffectPipeline.ChainResult out = new EffectPipeline(reg).fire(c, AbilityEvent.BEFORE_MAIN_MOVE, 1);
         List<String> reasons = new ArrayList<>(out.applied().stream().map(Effect::reason).toList());
         assertEquals(2, reasons.size());
-        assertTrue(reasons.stream().anyMatch(s -> s.startsWith("blimp@seat1:3")));
-        assertTrue(reasons.stream().anyMatch(s -> s.startsWith("gunk@seat2:-1")));
+        assertTrue(reasons.stream().anyMatch(s -> s.startsWith("blimp@seat1:MODIFY_MOVE:3")));
+        assertTrue(reasons.stream().anyMatch(s -> s.startsWith("gunk@seat2:MODIFY_MOVE:-1")));
         assertEquals(6, c.mainMoveDistance(), "4 + 3(飞艇 pos10<15) - 1(黏液怪)");
     }
 

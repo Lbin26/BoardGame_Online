@@ -1,0 +1,54 @@
+schemaVersion: 1
+meta:
+  key: hanabi
+  name: 花火
+  players: { min: 2, max: 5 }
+  durationMin: 25
+  targetWeight: 2
+  zone: party
+mechanisms:
+  - cooperation
+  - hand-management
+  - logical-deduction
+components:
+  decks:
+    - key: fireworks
+      name: 烟花牌（五色 × 数字 1~5）
+      cards:
+        - { key: one, count: 15, vp: 0 }   # 每色 3 张 1，共 15
+        - { key: two, count: 10, vp: 0 }   # 每色 2 张 2
+        - { key: three, count: 10, vp: 0 } # 每色 2 张 3
+        - { key: four, count: 10, vp: 0 }  # 每色 2 张 4
+        - { key: five, count: 5, vp: 1 }   # 每色 1 张 5
+turnStructure:
+  phases:
+    - key: action
+      name: 三选一行动
+      summary: 每回合恰做一件：给他人线索（告知某色/某数字，耗 1 线索指示物）、弃牌（换回 1 线索）或出牌（尝试接到对应烟花）。
+    - key: resolve
+      name: 结算出牌
+      summary: 牌可接则放入该色烟花序列；不可接则弃牌并加 1 爆炸标记。集齐某色 5 返还 1 线索（全满则不返还）。
+subsystems:
+  scoring:
+    endTrigger: 3 个爆炸标记→团队失败；牌库抽尽后每人最后一回合→按最高已完成烟花计分；五色全 5 满分 25。
+    vpSources:
+      - key: fireworks
+        name: 烟花分
+        description: 每色按已成功打出的最高数字计 1~5 分，五满分 25。
+analysis:
+  whyFun: 合作 + 受限信息的推理典范。你看见所有人的手牌唯独看不见自己的，只能靠别人给的线索推断自己该出哪张；每个决定都同时是"给队友信息"和"赌自己不踩雷"。8 个线索指示物是全局稀缺资源，给线索/弃牌换线索/猜牌出牌三者循环，制造"信息经济"的张力。3 次爆炸即败的悬崖让每次出牌都紧张。
+  remixable:
+    - 看不到自己手牌——玩家只见他人牌不见己牌，把信息不对称从"对手间"移到"队友间"，可借鉴到任何合作推理游戏。
+    - 线索作为稀缺资源——提示消耗有限指示物、弃牌返还，形成信息经济循环；可借鉴到沟通受限机制的预算设计。
+    - 递增序列成套——每色必须 1→5 顺序打出，顺序约束让"部分信息"即可决策，可借鉴到 set-collection 的序列变体。
+    - 三次失败悬崖——固定失败阈值制造持续紧张（push-your-luck），可借鉴到合作游戏的失败压力阀。
+    - 完成 5 返还线索——里程碑奖励资源，延缓后期线索枯竭；可借鉴到合作游戏的资源回补节奏。
+  pitfalls: 无经济/冲突子系统（纯合作手牌推理，数值模拟不适用，平衡靠线索预算与牌库分布）。重开性差——同一套牌序可反复推理；玩家水平差异大，线索浪费可能导致系统性失败。本档案 components.decks 的 count 为五色合计口径（15/10/10/10/5 = 50 张），数字分布为通行规则；2~3 人手牌 5 张、4~5 人 4 张未在字段中展开。
+  sources:
+    - title: Hanabi 在线规则（Antoine Bauza 原作；50 牌五色 × 1/1/1/2/2/3/3/4/4/5、8 蓝线索、3 红爆炸、2~3 人 5 手牌/4~5 人 4 手牌、5 返还线索）
+      url: http://hanabi.samuelhsiang.com/
+    - title: WOB Games - Hanabi 花火（2~5 人/25 分/8+、2013 德国年度游戏、合作看不到自己手牌）
+      url: https://wobgames.net/shop/hanabi-%E8%8A%B1%E7%81%AB/
+    - title: hanab.cards 中文规则（五色 1~5 烟花、3 爆炸失败、25 分满分、牌尽最后一回合）
+      url: https://www.hanab.cards/zh
+  confidence: medium

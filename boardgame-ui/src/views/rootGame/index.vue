@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -8,15 +8,19 @@ import type {
   RootActionPayload,
   RootCard,
   RootFactionCode,
+  RootMovePieces,
   RootPiece,
   RootRanking,
+  RootBuildingType,
+  RootClearing,
   RootRoomInfo,
+  RootSetupPayload,
+  RootSetupStage,
   RootSnapshot,
   RootSnapshotPlayer,
 } from '@/api/root'
 import { useGameWebSocket } from '@/composables/useGameWebSocket'
 import { useRoomEntry } from '@/composables/useRoomEntry'
-import { useChat } from '@/composables/useChat'
 import { copyText } from '@/utils/clipboard'
 import { resolveMySeat } from '@/utils/halliSeat'
 import { goBackOrLobby } from '@/utils/navigation'
@@ -26,7 +30,6 @@ import {
   DAY_PHASES,
   MAP_VIEW_H,
   MAP_VIEW_W,
-  PANEL_SLOTS,
   PATH_LINKS,
   SUIT_META,
   mapX,
@@ -34,10 +37,9 @@ import {
   nodeRuinPath,
   nodeSlotRect,
   scheduleOf,
-  slotUrl,
   type DayPhaseKey,
 } from '@/constants/rootBoard'
-import { cardTranslation } from '@/constants/rootTranslations'
+import { cardKindLabel, cardTranslation, panelGuide } from '@/constants/rootTranslations'
 
 const router = useRouter()
 
@@ -45,7 +47,6 @@ const room = ref<RootRoomInfo | null>(null)
 const snapshot = ref<RootSnapshot | null>(null)
 const rankings = ref<RootRanking[]>([])
 const myName = ref('')
-const chatBox = ref<HTMLElement | null>(null)
 
 const FACTION_META: Record<RootFactionCode, {
   name: string; en: string; color: string; icon: string; piece: string; desc: string; art: string
@@ -58,17 +59,97 @@ const FACTION_META: Record<RootFactionCode, {
 
 const PIECE_ICON: Record<string, string> = { WARRIOR: '♟️', BUILDING: '🏠', TOKEN: '🔸', RUIN: '🏛️' }
 
-/** 四位基础派系对应的官方角色面板正面槽位 */
-const FACTION_PANEL_SLOT_ID: Record<RootFactionCode, string> = {
-  MARQUISE: 'panel.marquise.front',
-  EYRIE: 'panel.eyrie.front',
-  ALLIANCE: 'panel.alliance.front',
-  VAGABOND: 'panel.vagabond-a.front',
+const SETUP_STAGE_LABEL: Record<RootSetupStage, string> = {
+  CAT_KEEP: '猫 · 城堡',
+  CAT_BUILDINGS: '猫 · 三类建筑',
+  EYRIE_NEST: '鹰 · 鸟巢',
+  CAT_WARRIORS: '猫 · 士兵布置',
+  EYRIE_LEADER: '鹰 · 领袖与法令',
+  ALLIANCE_SUPPORTERS: '联盟 · 民意',
+  VAGABOND_IDENTITY: '游侠 · 身份',
+  VAGABOND_PLACE: '游侠 · 安置',
+  DRAW_HANDS: '起手牌',
+  NONE: '已完成',
 }
 
-const { chatMessages, chatText, addChatMsg, sendChat } = useChat({
-  send: (text) => send({ type: 'CHAT', payload: { text } }),
-  scrollTarget: chatBox,
+const BUILDING_LABEL: Record<RootBuildingType, string> = {
+  KEEP: '城堡',
+  RECRUITER: '征兵处',
+  WORKSHOP: '工坊',
+  SAWMILL: '锯木厂',
+  NEST: '鸟巢',
+  BASE: '基地',
+}
+
+/**
+ * 白天行动按官方派系面板组织：第 1 行动固定锻造，第 2 行动是该派系的行动菜单。
+ * implemented=false 的项是官方规则但引擎尚未实现，点击只给提示、不发包。
+ */
+interface DayActionItem {
+  label: string
+  hint: string
+  /** 映射到引擎已有行动 */
+  action?: RootActionPayload['action']
+  /** 需要先在地图选点的行动模式 */
+  mode?: 'MOVE' | 'BUILD' | 'BATTLE' | 'PLACE'
+  implemented: boolean
+}
+interface DayActionChoice {
+  step: string
+  title: string
+  items: DayActionItem[]
+}
+const CRAFT_ITEM: DayActionItem = { label: '锻造', hint: '弃同花色手牌 + 制作件，制作卡牌得分', action: 'CRAFT', implemented: true }
+const DAY_ACTION_CHOICES: Record<RootFactionCode, DayActionChoice[]> = {
+  MARQUISE: [
+    { step: '1', title: '锻造', items: [CRAFT_ITEM] },
+    { step: '2', title: '执行行动（可连用多个行动点）', items: [
+      { label: '行军', hint: '沿道路移动棋子，可移动两步', mode: 'MOVE', implemented: true },
+      { label: '建造', hint: '在己方统治的清空地支付木材建造', mode: 'BUILD', implemented: true },
+      { label: '战斗', hint: '双 d12 对抗，攻击方取高骰', mode: 'BATTLE', implemented: true },
+      { label: '加班', hint: '弃 1 张牌，在匹配花色的锯木场放 1 点木材（引擎未接入）', implemented: false },
+      { label: '征兵', hint: '每回合一次，在每个征兵处各放 1 名士兵（引擎未接入）', implemented: false },
+    ] },
+  ],
+  EYRIE: [
+    { step: '1', title: '锻造', items: [CRAFT_ITEM] },
+    { step: '2', title: '结算法令', items: [
+      { label: '结算法令', hint: '按法令从左到右执行全部指令（引擎未接入）', implemented: false },
+      { label: '搜刮', hint: '抽 1 张牌', action: 'GATHER', implemented: true },
+      { label: '行军', hint: '沿道路移动棋子', mode: 'MOVE', implemented: true },
+      { label: '战斗', hint: '双 d12 对抗', mode: 'BATTLE', implemented: true },
+    ] },
+  ],
+  ALLIANCE: [
+    { step: '1', title: '锻造', items: [CRAFT_ITEM] },
+    { step: '2', title: '组织 / 军事行动', items: [
+      { label: '布置同情', hint: '按同情轨花费民意，在清空地放同情标记', mode: 'PLACE', implemented: true },
+      { label: '行军', hint: '戒严区进入需额外付 1 张民意牌', mode: 'MOVE', implemented: true },
+      { label: '战斗', hint: '防守时自动取高骰（游击战）', mode: 'BATTLE', implemented: true },
+    ] },
+  ],
+  VAGABOND: [
+    { step: '1', title: '锻造', items: [CRAFT_ITEM] },
+    { step: '2', title: '游侠行动（最多 2 次）', items: [
+      { label: '移动', hint: '滑行最多 3 次，可穿越森林（引擎简化为行军）', mode: 'MOVE', implemented: true },
+      { label: '战斗', hint: '用物品参与战斗', mode: 'BATTLE', implemented: true },
+      { label: '探索遗迹', hint: '翻正遗迹卡获取物品（引擎未接入）', implemented: false },
+    ] },
+  ],
+}
+const DEFAULT_DAY_ACTION_CHOICES: DayActionChoice[] = [
+  { step: '1', title: '锻造', items: [CRAFT_ITEM] },
+  { step: '2', title: '通用行动', items: [
+    { label: '搜刮', hint: '抽 1 张牌', action: 'GATHER', implemented: true },
+    { label: '行军', hint: '沿道路移动棋子', mode: 'MOVE', implemented: true },
+    { label: '建造', hint: '在己方统治的清空地建造', mode: 'BUILD', implemented: true },
+    { label: '布置', hint: '放置士兵 / 同情', mode: 'PLACE', implemented: true },
+    { label: '战斗', hint: '双 d12 对抗', mode: 'BATTLE', implemented: true },
+  ] },
+]
+const myDayActions = computed<DayActionChoice[]>(() => {
+  const code = myFaction.value?.factionCode
+  return (code && DAY_ACTION_CHOICES[code]) || DEFAULT_DAY_ACTION_CHOICES
 })
 
 /** 中立广播会丢掉 mySeatNo：按名字反查 */
@@ -110,9 +191,6 @@ function handleMessage(msg: { type?: string; playerName?: string; payload?: Reco
       break
     case 'GAME_OVER':
       rankings.value = (payload.rankings ?? []) as RootRanking[]
-      break
-    case 'CHAT':
-      addChatMsg(msg.playerName ?? '?', (payload.text as string) ?? '')
       break
     case 'ACTION_REJECT':
       ElMessage.warning((payload.message as string) ?? '操作被拒绝')
@@ -156,6 +234,24 @@ const mySeat = computed(() =>
 const isHost = computed(() => !!room.value && room.value.hostName === myName.value)
 const seatCount = computed(() => room.value?.seats.filter((s) => !!s.name).length ?? 0)
 const inGame = computed(() => !!snapshot.value && snapshot.value.phase !== 'WAITING')
+
+/** 开局布置：阶段、当前决策者与合法目标均由服务端快照驱动 */
+const setup = computed(() => snapshot.value?.setup ?? null)
+const inSetup = computed(() => snapshot.value?.phase === 'SETUP')
+const isMySetupTurn = computed(() => inSetup.value && !!mySeat.value
+  && setup.value?.actorSeatNo === mySeat.value)
+const setupNeedsClearing = computed(() => !!setup.value && [
+  'CAT_KEEP', 'CAT_BUILDINGS', 'EYRIE_NEST', 'VAGABOND_PLACE',
+].includes(setup.value.stage))
+const setupLegalClearings = computed(() => new Set(setup.value?.clearings ?? []))
+const setupStageLabel = computed(() => (setup.value ? SETUP_STAGE_LABEL[setup.value.stage] : ''))
+const setupActorName = computed(() => {
+  const actor = setup.value?.actorSeatNo
+  return snapshot.value?.players.find((p) => p.seatNo === actor)?.name ?? '其他玩家'
+})
+const setupBuilding = ref<RootBuildingType | null>(null)
+watch(() => setup.value?.stage, () => { setupBuilding.value = null })
+
 const currentPlayer = computed(() =>
   snapshot.value?.players.find((p) => p.seatNo === snapshot.value?.currentSeatNo) ?? null,
 )
@@ -165,7 +261,8 @@ const dayPhase = computed<DayPhaseKey>(() => {
   if (snapshot.value?.step === 'DUSK') return 'NIGHT'
   return 'DAY'
 })
-const isConfirmPhase = computed(() => dayPhase.value === 'DAWN' || dayPhase.value === 'NIGHT')
+/** 黎明由服务端自动结算推进；仅夜晚仍需全员确认 */
+const isConfirmPhase = computed(() => dayPhase.value === 'NIGHT')
 const isMyTurn = computed(() => connected.value && snapshot.value?.phase === 'TURN'
   && dayPhase.value === 'DAY' && currentPlayer.value?.name === myName.value)
 
@@ -176,52 +273,77 @@ const playerBySeat = computed(() => {
 })
 
 const phaseMeta = computed(() => DAY_PHASES.find((p) => p.key === dayPhase.value)!)
-const phaseIndex = computed(() => DAY_PHASES.findIndex((p) => p.key === dayPhase.value))
 
-/** 黎明/夜晚各展示 5 秒倒计时，倒计时结束才允许确认；服务端仍要求全员确认才推进 */
-const confirmCountdown = ref(0)
-const localConfirmed = ref(false)
-let confirmTimer: number | undefined
+/**
+ * 黎明由服务端自动结算推进，无需确认；夜晚不再显示手动确认：进入阶段后本端自动确认一次。
+ * 服务端仍以「全员确认」推进夜晚，因此每个在线客户端各自自动确认即可；按阶段键去重避免重复发送。
+ */
 const phaseKey = computed(() => [
   snapshot.value?.round, snapshot.value?.currentSeatNo, snapshot.value?.step,
 ].join('-'))
-watch(phaseKey, () => {
-  localConfirmed.value = false
-  if (confirmTimer !== undefined) window.clearInterval(confirmTimer)
-  confirmTimer = undefined
-  if (!isConfirmPhase.value) {
-    confirmCountdown.value = 0
-    return
-  }
-  confirmCountdown.value = 5
-  confirmTimer = window.setInterval(() => {
-    confirmCountdown.value = Math.max(0, confirmCountdown.value - 1)
-    if (confirmCountdown.value === 0 && confirmTimer !== undefined) {
-      window.clearInterval(confirmTimer)
-      confirmTimer = undefined
-    }
-  }, 1000)
-})
-onUnmounted(() => {
-  if (confirmTimer !== undefined) window.clearInterval(confirmTimer)
+const autoConfirmedKey = ref('')
+watch(phaseKey, (key) => {
+  if (!isConfirmPhase.value || !connected.value || !mySeat.value) return
+  if (autoConfirmedKey.value === key) return
+  autoConfirmedKey.value = key
+  send({ type: 'CONFIRM_PHASE', payload: {} })
 })
 
-const confirmedSeats = computed(() => snapshot.value?.stepConfirms ?? [])
-const myConfirmed = computed(() => localConfirmed.value
-  || (!!mySeat.value && confirmedSeats.value.includes(mySeat.value)))
-const canConfirm = computed(() => isConfirmPhase.value && !!mySeat.value
-  && !myConfirmed.value && confirmCountdown.value === 0)
 
 const myFaction = computed(() => (mySeat.value ? playerBySeat.value.get(mySeat.value) : undefined))
 const mySchedule = computed(() => scheduleOf(myFaction.value?.factionCode))
 
-/** 我的派系面板：手牌下方单独展示官方正面图 */
-const myPanelSlot = computed(() => {
+/** 派系被动技能：取官方角色面板 traits（如要塞 / 森林之主 / 义愤 / 敏捷） */
+const FACTION_TRAIT_KEY: Record<RootFactionCode, string> = {
+  MARQUISE: 'marquise-front',
+  EYRIE: 'eyrie-front',
+  ALLIANCE: 'alliance-front',
+  VAGABOND: 'vagabond-a-front',
+}
+const myTraits = computed(() => {
   const code = myFaction.value?.factionCode
-  if (!code) return null
-  return PANEL_SLOTS.find((s) => s.id === FACTION_PANEL_SLOT_ID[code]) ?? null
+  if (!code) return []
+  return panelGuide(FACTION_TRAIT_KEY[code])?.traits ?? []
 })
-const myPanelUrl = computed(() => (myPanelSlot.value ? slotUrl(myPanelSlot.value) : ''))
+
+/** 我在地图上的建筑按子类型汇总（用于底部派系建筑区） */
+const myBuildings = computed<Record<string, number>>(() => {
+  const out: Record<string, number> = {}
+  for (const cell of boardCells.value) {
+    for (const p of cell.live?.pieces ?? []) {
+      if (p.seatNo === mySeat.value && p.kind === 'BUILDING' && p.subtype) {
+        out[p.subtype] = (out[p.subtype] ?? 0) + p.count
+      }
+    }
+  }
+  return out
+})
+const buildingCount = (type: string): number => myBuildings.value[type] ?? 0
+
+/** 底部派系区条目：按派系展示不同建筑/资源及其计分或消耗口径 */
+const factionBoard = computed(() => {
+  const code = myFaction.value?.factionCode
+  const items: { label: string; value: string; hint: string }[] = []
+  if (code === 'MARQUISE') {
+    for (const [type, label] of [['SAWMILL', '锯木场'], ['WORKSHOP', '工坊'], ['RECRUITER', '征兵处']] as const) {
+      const n = buildingCount(type)
+      items.push({ label, value: `${n} 座`, hint: `同类第 n 座得 n 分 · 建造耗木材` })
+    }
+  } else if (code === 'EYRIE') {
+    items.push({ label: '鸟巢', value: `${buildingCount('NEST')} 座`, hint: '黄昏按巢穴轨计分 · 用于制作' })
+    items.push({ label: '法令区', value: `${mySchedule.value?.day.length ?? 0} 项`, hint: '白天从左到右执行法令行动' })
+  } else if (code === 'ALLIANCE') {
+    items.push({ label: '基地', value: `${buildingCount('BASE')} 座`, hint: '每座基地夜晚得 2 声望' })
+    items.push({ label: '军官', value: `${myFaction.value?.tokens ?? 0} 名`, hint: '黄昏军事行动数上限' })
+    items.push({ label: '民意', value: `${myFaction.value?.supporterCount ?? 0} 张`, hint: '用于传播同情 / 戒严进入' })
+  } else if (code === 'VAGABOND') {
+    items.push({ label: '任务', value: `${myFaction.value?.vagabondKey ? '已领取' : '未领取'}`, hint: '完成卡牌指定任务得分' })
+    const items2 = myFaction.value?.craftPieces ?? {}
+    const total = Object.values(items2).reduce((a, b) => a + b, 0)
+    items.push({ label: '背包 / 道具', value: `${total} 件`, hint: '物品用于战斗与修复' })
+  }
+  return items
+})
 
 /** 双击手牌查看技能效果；优先用中文翻译表，其次回退到图鉴卡文 */
 const activeCard = ref<RootCard | null>(null)
@@ -231,17 +353,40 @@ watch(() => snapshot.value?.myHand.map((c) => c.key).join('|'), (keys) => {
 function cardNameOf(card: RootCard): string {
   return cardTranslation(card.imageKey)?.name ?? card.name
 }
+function cardFallbackEffect(card: RootCard): string {
+  return card.kind === 'DOMINANCE'
+    ? '至少 10 VP 时可在白天激活；黎明达成控制条件即获胜。'
+    : '制作后按卡面说明获得分数或物品；本平台简化引擎只结算 VP。'
+}
 function cardEffectOf(card: RootCard): string {
   const translated = cardTranslation(card.imageKey)?.text
   if (translated) return translated
   const digest = CARDS.find((c) => c.key === card.imageKey)?.text
   if (digest) return digest
-  return card.kind === 'DOMINANCE'
-    ? '至少 10 VP 时可在白天激活；黎明达成控制条件即获胜。'
-    : '制作后按卡面说明获得分数或物品；本平台简化引擎只结算 VP。'
+  return cardFallbackEffect(card)
 }
 function showCardEffect(card: RootCard): void {
   activeCard.value = card
+}
+
+/** 悬浮译文：卡名 / 卡牌类型 / 效果 / 制作所需工坊费用 */
+const hoverTip = ref<{ name: string; type: string; effect: string; workshopCost: string } | null>(null)
+const hoverPos = ref({ x: 0, y: 0 })
+function showHoverTip(event: MouseEvent, card: RootCard): void {
+  const suitZh = SUIT_META[card.suit.toLowerCase()]?.zh ?? '对应花色'
+  const available = snapshot.value?.players.find((p) => p.seatNo === mySeat.value)?.craftPieces?.[card.suit] ?? 0
+  hoverTip.value = {
+    name: cardTranslation(card.imageKey)?.name ?? card.name,
+    type: cardKindLabel(card.kind),
+    effect: cardEffectOf(card),
+    workshopCost: card.craftCost > 0
+      ? `${card.craftCost} 个${suitZh}制作件（当前 ${available}）`
+      : '—',
+  }
+  hoverPos.value = { x: event.clientX, y: event.clientY }
+}
+function hideHoverTip(): void {
+  hoverTip.value = null
 }
 
 function myPhaseLines(key: DayPhaseKey): string[] {
@@ -253,6 +398,11 @@ const boardCells = computed(() => CLEARINGS.map((c) => {
   const live = snapshot.value?.clearings.find((x) => x.id === c.id)
   return { ...c, live }
 }))
+
+/** 选中清空地的建筑子类型统计（后端已剔除 KEEP 标记） */
+function buildingEntries(live: RootClearing | undefined): [string, number][] {
+  return Object.entries(live?.buildingCounts ?? {}).filter(([, n]) => n > 0)
+}
 
 const clearingLines = computed(() => PATH_LINKS.map(([a, b]) => {
   const from = CLEARINGS.find((c) => c.id === a)!
@@ -266,14 +416,82 @@ const actionMode = ref<'NONE' | 'MOVE' | 'BATTLE' | 'BUILD' | 'PLACE'>('NONE')
 
 const selectedCell = computed(() => boardCells.value.find((c) => c.id === selectedClearing.value) ?? null)
 
+/** 行军：先点起点再点终点；pieces 可指定一次搬运的任意棋子组合 */
+const moveFrom = ref<string | null>(null)
+const moveDraft = ref<RootMovePieces>({})
+const moveBuildingType = ref<RootBuildingType | null>(null)
+const moveSourceCell = computed(() =>
+  boardCells.value.find((c) => c.id === (moveFrom.value ?? selectedClearing.value)) ?? null,
+)
+const moveSourcePieces = computed(() =>
+  (moveSourceCell.value?.live?.pieces ?? []).filter((p) => p.seatNo === mySeat.value && p.count > 0),
+)
+const moveWarriors = computed(() => moveSourcePieces.value
+  .filter((p) => p.kind === 'WARRIOR').reduce((n, p) => n + p.count, 0))
+const moveTokens = computed(() => moveSourcePieces.value
+  .filter((p) => p.kind === 'TOKEN').reduce((n, p) => n + p.count, 0))
+const moveBuildings = computed(() => moveSourcePieces.value
+  .filter((p) => p.kind === 'BUILDING').reduce((n, p) => n + p.count, 0))
+const moveBuildingTypes = computed(() =>
+  [...new Set(moveSourcePieces.value
+    .filter((p) => p.kind === 'BUILDING' && p.subtype)
+    .map((p) => p.subtype as RootBuildingType))],
+)
+const moveBuildingKey = computed(() => `BUILDING:${moveBuildingType.value ?? moveBuildingTypes.value[0] ?? ''}`)
+watch(moveBuildingTypes, (types) => {
+  if (!moveBuildingType.value || !types.includes(moveBuildingType.value)) {
+    moveBuildingType.value = types[0] ?? null
+  }
+}, { immediate: true })
+function bumpMovePiece(key: string, delta: number, max: number): void {
+  const current = moveDraft.value[key] ?? 0
+  moveDraft.value = { ...moveDraft.value, [key]: Math.max(0, Math.min(max, current + delta)) }
+}
+/** 目标清空地有 3 名以上敌方士兵时，联盟进入须支付 1 张民意牌 */
+function enemyWarriorCount(cell: RootClearing | undefined): number {
+  return (cell?.pieces ?? [])
+    .filter((p) => p.kind === 'WARRIOR' && p.seatNo !== 0 && p.seatNo !== mySeat.value)
+    .reduce((n, p) => n + p.count, 0)
+}
+
 function pieceStyle(piece: RootPiece): Record<string, string> {
   const seat = playerBySeat.value.get(piece.seatNo)
   return { '--pc': seat?.color ?? (piece.seatNo === 0 ? '#6b7280' : '#888') }
 }
 
 function selectClearing(cell: (typeof boardCells.value)[number]): void {
+  if (inSetup.value) {
+    chooseSetupClearing(cell.id)
+    return
+  }
   if (!isMyTurn.value) return
-  if (actionMode.value === 'MOVE' || actionMode.value === 'BATTLE'
+  if (actionMode.value === 'MOVE') {
+    const from = moveFrom.value
+    if (!from) {
+      const mine = (cell.live?.pieces ?? []).some((p) => p.seatNo === mySeat.value && p.count > 0)
+      if (!mine) { ElMessage.warning('起点清空地需要有自己的棋子'); return }
+      moveFrom.value = cell.id
+      selectedClearing.value = cell.id
+      moveDraft.value = {}
+      return
+    }
+    if (from === cell.id) {
+      moveFrom.value = null
+      selectedClearing.value = null
+      return
+    }
+    const pieces: RootMovePieces = {}
+    for (const [key, n] of Object.entries(moveDraft.value)) {
+      if (n > 0) pieces[key] = n
+    }
+    sendAction({ action: 'MOVE', clearingId: from, targetClearingId: cell.id, pieces })
+    moveFrom.value = null
+    moveDraft.value = {}
+    selectedClearing.value = null
+    actionMode.value = 'NONE'
+    return
+  }
+  if (actionMode.value === 'BATTLE'
       || actionMode.value === 'BUILD' || actionMode.value === 'PLACE') {
     sendAction({
       action: actionMode.value,
@@ -290,11 +508,59 @@ function selectClearing(cell: (typeof boardCells.value)[number]): void {
 
 function setMode(mode: typeof actionMode.value): void {
   actionMode.value = actionMode.value === mode ? 'NONE' : mode
+  moveFrom.value = null
+  moveDraft.value = {}
   if (mode === 'NONE') selectedClearing.value = null
+}
+
+function sendSetup(payload: RootSetupPayload): void {
+  if (!send({ type: 'SETUP_CHOICE', payload })) ElMessage.warning('连接断开，布置选择未发送')
+}
+
+function chooseSetupClearing(clearingId: string): void {
+  if (!isMySetupTurn.value || !setupNeedsClearing.value) return
+  if (!setupLegalClearings.value.has(clearingId)) return
+  if (setup.value?.stage === 'CAT_BUILDINGS') {
+    if (!setupBuilding.value) { ElMessage.warning('请先选择要放置的建筑'); return }
+    sendSetup({ clearingId, buildingType: setupBuilding.value })
+    setupBuilding.value = null
+    return
+  }
+  sendSetup({ clearingId })
+}
+
+function chooseBuilding(type: RootBuildingType): void {
+  if (!isMySetupTurn.value || setup.value?.stage !== 'CAT_BUILDINGS') return
+  setupBuilding.value = setupBuilding.value === type ? null : type
+}
+
+function chooseLeader(key: string): void {
+  if (!isMySetupTurn.value) return
+  sendSetup({ leaderKey: key })
+}
+
+function chooseVagabond(key: string): void {
+  if (!isMySetupTurn.value) return
+  sendSetup({ vagabondKey: key })
 }
 
 function sendAction(payload: RootActionPayload): void {
   if (!send({ type: 'ACTION', payload })) ElMessage.warning('连接断开，操作未发送')
+}
+
+/** 派系白天行动入口：已接入的执行/切换模式，规则已列出但引擎未实现的给明确提示 */
+function runDayAction(item: DayActionItem): void {
+  if (!item.implemented) {
+    ElMessage.info(`${item.label}：${item.hint}`)
+    return
+  }
+  if (item.mode) {
+    setMode(item.mode)
+    return
+  }
+  if (item.action === 'CRAFT') { craft(); return }
+  if (item.action === 'GATHER') { gather(); return }
+  if (item.action === 'DOMINANCE') { dominance(); return }
 }
 
 function gather(): void {
@@ -324,15 +590,6 @@ function startGame(): void {
 
 function endTurn(): void {
   send({ type: 'END_TURN', payload: {} })
-}
-
-function confirmPhase(): void {
-  if (!canConfirm.value) return
-  localConfirmed.value = true
-  if (!send({ type: 'CONFIRM_PHASE', payload: {} })) {
-    localConfirmed.value = false
-    ElMessage.warning('连接断开，确认未发送')
-  }
 }
 
 function dissolveRoom(): void {
@@ -399,7 +656,8 @@ async function copyRoomId(): Promise<void> {
         <span class="conn">
           <i class="dot" :class="{ on: connected }"></i>{{ connected ? '已连接' : '重连中' }}
         </span>
-        <span class="round-info">目标 {{ snapshot?.victoryTarget ?? 30 }} 声望</span>
+        <span v-if="inGame" class="round-info">第 {{ snapshot?.round }} 轮 · 目标 {{ snapshot?.victoryTarget ?? 30 }} 声望</span>
+        <span v-else class="round-info">目标 {{ snapshot?.victoryTarget ?? 30 }} 声望</span>
         <el-button size="small" plain @click="router.push('/rules/root')">📖 规则</el-button>
         <el-button size="small" plain @click="refresh">🔄 刷新</el-button>
       </div>
@@ -454,10 +712,12 @@ async function copyRoomId(): Promise<void> {
       <section class="panel">
         <h2>玩法说明</h2>
         <p class="rule-text">
-          除官方完整规则外，本房间采用「自洽精简版」：黎明执行派系自动效果，白天每回合 3 个行动点
-          （搜刮 / 制作 / 行军 / 建造 / 布置 / 战斗 / 支配），夜晚按派系结算声望。
-          地图上有 13 处清空地与 22 条道路，棋子以 emoji 代替。先到 {{ snapshot?.victoryTarget ?? 30 }} 声望，
-          或激活支配卡后达成控制条件即获胜。
+          黎明执行派系自动效果，白天每回合 3 个行动点（搜刮 / 制作 / 行军 / 建造 / 布置 / 战斗 / 支配），
+          夜晚按派系结算声望。战斗采用官方双 d12（面值 0~3）：攻击方取高、防守方取低，
+          森林联盟防守时改取高骰；命中数受双方在该清空地的士兵数上限约束，防守方无士兵时攻击方 +1。
+          先到 {{ snapshot?.victoryTarget ?? 30 }} 声望，或激活支配卡后达成控制条件即获胜。
+          清空地由「士兵+建筑」计分最高者统治，标记（城堡、同情）与游侠棋子不计，平局则无人统治；
+          制作费用按花色统计工坊/巢穴/同情（游侠按物品数），鸟卡为万能、可用任意花色制作件。
         </p>
       </section>
     </div>
@@ -465,8 +725,9 @@ async function copyRoomId(): Promise<void> {
     <!-- 对局区：左侧时段 / 个人流程，右侧主操作区 -->
     <div v-else-if="snapshot" class="room-body in-game">
       <aside class="side-rail">
+        <!-- 天色阶段：当前角色 + 阶段合并为一块 -->
         <section class="rail-card phase-card">
-          <span class="rail-eyebrow">当前时段</span>
+          <span class="rail-eyebrow">{{ myFaction?.factionName ?? '当前派系' }} · 第 {{ snapshot.round }} 轮</span>
           <div class="phase-head">
             <span class="phase-icon">{{ phaseMeta.icon }}</span>
             <strong>{{ phaseMeta.label }}</strong>
@@ -481,100 +742,162 @@ async function copyRoomId(): Promise<void> {
           </div>
         </section>
 
-        <section v-if="isConfirmPhase" class="rail-card confirm-card">
-          <h3>确认{{ phaseMeta.label }}</h3>
-          <p class="rail-eyebrow">
-            {{ confirmCountdown > 0 ? `${confirmCountdown} 秒后可确认` : '需所有在场玩家确认' }}
-          </p>
-          <button type="button" class="confirm-btn" :disabled="!canConfirm" @click="confirmPhase">
-            {{ myConfirmed ? '✓ 已确认' : `确认${phaseMeta.label}` }}
-          </button>
-          <ul class="confirm-list">
-            <li
-              v-for="p in snapshot.players"
-              :key="p.seatNo"
-              :class="{ ok: confirmedSeats.includes(p.seatNo) }"
-            >
-              <span>{{ p.name }}</span>
-              <small>{{ confirmedSeats.includes(p.seatNo) ? '已确认' : '待确认' }}</small>
-            </li>
-          </ul>
-        </section>
+        <!-- 三段时段行动：黎明 / 白天（从此选择行动）/ 夜晚 -->
+        <section class="rail-card action-flow">
+          <div class="flow-seg" :class="{ current: dayPhase === 'DAWN' }">
+            <h3>🌅 黎明行动</h3>
+            <ul class="seg-lines">
+              <li v-for="(line, j) in myPhaseLines('DAWN')" :key="j">{{ line }}</li>
+              <li v-if="!myPhaseLines('DAWN').length" class="hint">自动结算，无需操作</li>
+            </ul>
+          </div>
 
-        <section class="rail-card">
-          <h3>我的行动流程</h3>
-          <p class="rail-eyebrow">{{ myFaction?.factionName ?? '当前派系' }} · 第 {{ snapshot.round }} 轮</p>
-          <ol class="flow-list">
-            <li
-              v-for="(p, i) in DAY_PHASES"
-              :key="p.key"
-              :class="{ current: p.key === dayPhase, done: phaseIndex > i }"
-            >
-              <span class="flow-dot">{{ phaseIndex > i ? '✓' : i + 1 }}</span>
-              <div>
-                <strong>{{ p.icon }} {{ p.label }}</strong>
-                <ul>
-                  <li v-for="(line, j) in myPhaseLines(p.key)" :key="j">
-                    {{ line }}
-                  </li>
-                </ul>
-              </div>
-            </li>
-          </ol>
-          <p class="rail-note">
-            {{ isConfirmPhase ? '黎明/夜晚结算中，全员确认后才能进入下一阶段。'
-              : isMyTurn ? '轮到你行动，白天可点选下方行动。'
-                : `等待 ${currentPlayer?.name ?? '其他玩家'} 行动…` }}
+          <div class="flow-seg day-seg" :class="{ current: dayPhase === 'DAY' }">
+            <h3>☀️ 白天行动 <small>（从此选择行动）</small></h3>
+            <template v-if="snapshot.phase === 'TURN' && isMyTurn">
+        <div v-if="isMyTurn" class="day-actions">
+          <div v-for="choice in myDayActions" :key="choice.step" class="day-action-group">
+            <div class="dag-head"><span class="dag-step">{{ choice.step }}</span>{{ choice.title }}</div>
+            <div class="dag-items">
+              <button
+                v-for="item in choice.items"
+                :key="item.label"
+                type="button"
+                class="act-btn day-item"
+                :class="{ on: !!item.mode && actionMode === item.mode, pending: !item.implemented }"
+                :title="item.hint"
+                @click="runDayAction(item)"
+              >{{ item.label }}<small v-if="!item.implemented">未接入</small></button>
+            </div>
+          </div>
+          <div class="battle-group">
+            <span>快速攻击：</span>
+            <button
+              v-for="p in snapshot.players.filter((x) => x.name !== myName)"
+              :key="p.seatNo"
+              type="button" class="act-btn small" @click="battleBySeat(p.seatNo)"
+            >{{ p.name }}</button>
+          </div>
+          <button type="button" class="act-btn" @click="dominance">🏁 支配 <small>需 ≥10 声望</small></button>
+          <button type="button" class="act-btn end" @click="endTurn">⏭ 结束回合</button>
+        </div>
+        <div v-if="actionMode === 'MOVE'" class="move-panel">
+          <p class="hint">
+            {{ moveFrom ? `起点：${boardCells.find((c) => c.id === moveFrom)?.name ?? moveFrom}，点选相邻清空地作为终点`
+              : '先点选有己方棋子的清空地作为起点，再点选终点' }}
+            <template v-if="myFaction?.factionCode === 'ALLIANCE'">
+              · 进入有 3 名以上敌方士兵的清空地需额外支付 1 张民意牌
+            </template>
           </p>
+          <div v-if="moveFrom" class="move-choices">
+            <div class="move-row">
+              <span>♟️ 士兵（可移 {{ moveWarriors }}）</span>
+              <button type="button" @click="bumpMovePiece('WARRIOR', -1, moveWarriors)">−</button>
+              <b>{{ moveDraft.WARRIOR ?? 0 }}</b>
+              <button type="button" @click="bumpMovePiece('WARRIOR', 1, moveWarriors)">+</button>
+            </div>
+            <div class="move-row">
+              <span>🔸 标记（可移 {{ moveTokens }}）</span>
+              <button type="button" @click="bumpMovePiece('TOKEN', -1, moveTokens)">−</button>
+              <b>{{ moveDraft.TOKEN ?? 0 }}</b>
+              <button type="button" @click="bumpMovePiece('TOKEN', 1, moveTokens)">+</button>
+            </div>
+            <div v-if="moveBuildings > 0" class="move-row">
+              <span>🏠 建筑（可移 {{ moveBuildings }}）</span>
+              <select v-model="moveBuildingType">
+                <option v-for="type in moveBuildingTypes" :key="type" :value="type">
+                  {{ BUILDING_LABEL[type] ?? type }}
+                </option>
+              </select>
+              <button type="button"
+                @click="bumpMovePiece(moveBuildingKey, -1, moveSourcePieces.find((p) => p.subtype === moveBuildingType)?.count ?? 0)">−</button>
+              <b>{{ moveDraft[moveBuildingKey] ?? 0 }}</b>
+              <button type="button"
+                @click="bumpMovePiece(moveBuildingKey, 1, moveSourcePieces.find((p) => p.subtype === moveBuildingType)?.count ?? 0)">+</button>
+            </div>
+          </div>
+          <p class="hint">未选择棋子时默认移动起点的全部士兵；一次行军可搬任意棋子组合。</p>
+        </div>
+            </template>
+            <p v-else class="hint">
+              {{ isConfirmPhase ? '黎明/夜晚自动结算中…' : `等待 ${currentPlayer?.name ?? '其他玩家'} 行动…` }}
+            </p>
+          </div>
+
+          <div class="flow-seg" :class="{ current: dayPhase === 'NIGHT' }">
+            <h3>🌙 夜晚行动</h3>
+            <ul class="seg-lines">
+              <li v-for="(line, j) in myPhaseLines('NIGHT')" :key="j">{{ line }}</li>
+              <li v-if="!myPhaseLines('NIGHT').length" class="hint">自动结算，无需操作</li>
+            </ul>
+          </div>
         </section>
       </aside>
 
       <main class="game-main">
-      <section class="panel status-bar">
-        <div class="status-main">
-          <strong>{{ phaseMeta.label }}</strong>
-          <span v-if="mySeat" class="tag">我的座位 {{ mySeat }}</span>
-          <span class="tag">当前：{{ currentPlayer?.name ?? '—' }}
-            <template v-if="snapshot.phase === 'TURN'">（剩 {{ snapshot.actionsLeft }} 点）</template>
-          </span>
-          <span v-if="snapshot.dominance" class="tag dom">
-            🏁 {{ playerBySeat.get(snapshot.dominance.seatNo)?.name }} 已激活支配卡
-          </span>
-        </div>
-        <p class="hint">
-          <template v-if="snapshot.phase === 'FINISHED'">对局结束，查看最终排名。</template>
-          <template v-else-if="isMyTurn">轮到你行动：点选下方行动，再点地图上的清空地作为目标。</template>
-          <template v-else>等待 {{ currentPlayer?.name ?? '其他玩家' }} 行动…</template>
-        </p>
-      </section>
+      <!-- 分数统计条：替代原状态栏，只显示各派系声望与剩余行动点 -->
+      <div class="score-strip">
+        <span
+          v-for="p in snapshot.players"
+          :key="p.seatNo"
+          class="ss-item"
+          :class="{ active: p.seatNo === snapshot.currentSeatNo, mine: p.name === myName }"
+          :style="{ '--faction': p.color }"
+        >
+          {{ FACTION_META[p.factionCode]?.icon }} {{ p.name }}
+          <strong>{{ p.vp }}</strong>
+        </span>
+        <span v-if="snapshot.phase === 'TURN'" class="ss-actions">剩 {{ snapshot.actionsLeft }} 点行动</span>
+        <span v-if="snapshot.dominance" class="ss-dom">
+          🏁 {{ playerBySeat.get(snapshot.dominance.seatNo)?.name }} 已激活支配卡
+        </span>
+      </div>
 
-      <section class="panel">
-        <h2>派系声望</h2>
-        <div class="score-grid">
-          <div
-            v-for="p in snapshot.players"
-            :key="p.seatNo"
-            class="score-card"
-            :class="{ active: p.seatNo === snapshot.currentSeatNo, mine: p.name === myName }"
-            :style="{ '--faction': p.color }"
-          >
-            <div class="sc-head">
-              <span class="sc-icon">{{ FACTION_META[p.factionCode]?.icon }}</span>
-              <span class="sc-name">{{ p.name }}</span>
-              <span v-if="p.name === myName" class="sc-you">你</span>
-            </div>
-            <div class="sc-faction">{{ p.factionName }}</div>
-            <div class="sc-vp"><strong>{{ p.vp }}</strong><small> / {{ snapshot.victoryTarget }} 声望</small></div>
-            <div class="vp-track"><i :style="{ width: Math.min(100, p.vp / snapshot.victoryTarget * 100) + '%' }"></i></div>
-            <div class="sc-meta">🃏 {{ p.cards }} · ♟️ {{ p.warriors }} · 🏠 {{ p.buildings }} · 🔸 {{ p.tokens }}</div>
-            <div class="sc-detail">{{ p.scoreDetail }}</div>
+<!-- 开局布置面板 -->
+      <section v-if="inSetup" class="panel setup-panel">
+        <h2>开局布置 <small>（{{ setupStageLabel }}）</small></h2>
+        <p class="hint">{{ setup?.hint ?? '正在初始化布置…' }}</p>
+        <div v-if="isMySetupTurn" class="setup-controls">
+          <div v-if="setup?.stage === 'CAT_BUILDINGS'" class="setup-options">
+            <button
+              v-for="type in setup.buildings"
+              :key="type"
+              type="button"
+              class="setup-option"
+              :class="{ on: setupBuilding === type }"
+              @click="chooseBuilding(type)"
+            >{{ BUILDING_LABEL[type] ?? type }}</button>
           </div>
+          <div v-if="setup?.stage === 'EYRIE_LEADER'" class="setup-options">
+            <button
+              v-for="option in setup.leaders"
+              :key="option.key"
+              type="button"
+              class="setup-option"
+              :title="option.detail"
+              @click="chooseLeader(option.key)"
+            >{{ option.label }}</button>
+          </div>
+          <div v-if="setup?.stage === 'VAGABOND_IDENTITY'" class="setup-options">
+            <button
+              v-for="option in setup.vagabonds"
+              :key="option.key"
+              type="button"
+              class="setup-option"
+              :title="option.detail"
+              @click="chooseVagabond(option.key)"
+            >{{ option.label }}</button>
+          </div>
+          <p v-if="setupNeedsClearing" class="hint">在地图上点选高亮的清空地完成布置。</p>
         </div>
+        <p v-else class="hint">等待 {{ setupActorName }} 完成布置…</p>
       </section>
 
       <!-- 地图棋盘 -->
-      <section class="panel">
-        <h2>森林版图 <small>（{{ actionMode === 'NONE' ? '点选清空地查看' : '点选清空地作为目标' }}）</small></h2>
+      <section class="panel map-board">
+        <h2>森林版图 <small>（{{ actionMode === 'NONE' ? '点选清空地查看'
+          : actionMode === 'MOVE' ? (moveFrom ? '再点终点清空地' : '先点起点清空地')
+          : '点选清空地作为目标' }}）</small></h2>
         <div class="map-wrap">
           <svg
             class="map-svg"
@@ -594,7 +917,12 @@ async function copyRoomId(): Promise<void> {
                 selected: selectedClearing === cell.id,
                 mine: cell.live && cell.live.rulerSeatNo === mySeat && !!mySeat,
                 ruled: !!cell.live && cell.live.rulerSeatNo !== 0,
-                targetable: isMyTurn && actionMode !== 'NONE',
+                targetable: (isMyTurn && actionMode !== 'NONE')
+                  || (isMySetupTurn && setupNeedsClearing && setupLegalClearings.has(cell.id)),
+                'setup-target': isMySetupTurn && setupNeedsClearing && setupLegalClearings.has(cell.id),
+                'move-source': actionMode === 'MOVE' && moveFrom === cell.id,
+                martial: actionMode === 'MOVE' && myFaction?.factionCode === 'ALLIANCE'
+                  && enemyWarriorCount(cell.live) >= 3,
               }"
               :style="{
                 '--rule': cell.live && cell.live.rulerSeatNo
@@ -631,79 +959,18 @@ async function copyRoomId(): Promise<void> {
           <span>{{ SUIT_META[selectedCell.suit]?.zh }}花色 · {{ selectedCell.slots }} 建筑槽 ·
             统治者 {{ selectedCell.live?.rulerSeatNo
               ? (playerBySeat.get(selectedCell.live.rulerSeatNo)?.name ?? '—') : '无' }}</span>
+          <span v-if="selectedCell.live?.ruleScores?.length">
+            统治分 {{ selectedCell.live.ruleScores
+              .map((r) => `${playerBySeat.get(r.seatNo)?.name ?? r.seatNo}:${r.score}`).join(' / ') }}
+          </span>
+          <span v-if="buildingEntries(selectedCell.live).length">
+            建筑 {{ buildingEntries(selectedCell.live)
+              .map(([type, n]) => `${BUILDING_LABEL[type as RootBuildingType] ?? type}×${n}`).join('、') }}
+          </span>
+          <span v-if="myFaction?.factionCode === 'ALLIANCE' && enemyWarriorCount(selectedCell.live) >= 3" class="warn">
+            戒严区：{{ enemyWarriorCount(selectedCell.live) }} 名敌方士兵，进入需额外支付 1 张民意牌
+          </span>
         </div>
-      </section>
-
-      <!-- 行动面板 -->
-      <section v-if="snapshot.phase === 'TURN'" class="panel">
-        <h2>行动 <small v-if="isMyTurn">（剩 {{ snapshot.actionsLeft }} 点）</small></h2>
-        <div v-if="isMyTurn" class="action-row">
-          <button type="button" class="act-btn" @click="gather">🌾 搜刮 <small>抽 1 张牌</small></button>
-          <button type="button" class="act-btn" @click="craft">⚒️ 制作 <small>弃牌得分</small></button>
-          <button type="button" class="act-btn" :class="{ on: actionMode === 'MOVE' }" @click="setMode('MOVE')">🚶 行军 <small>选目标清空地</small></button>
-          <button type="button" class="act-btn" :class="{ on: actionMode === 'BUILD' }" @click="setMode('BUILD')">🏗️ 建造 <small>选己方清空地</small></button>
-          <button type="button" class="act-btn" :class="{ on: actionMode === 'PLACE' }" @click="setMode('PLACE')">📍 布置 <small>放士兵/同情</small></button>
-          <button type="button" class="act-btn" :class="{ on: actionMode === 'BATTLE' }" @click="setMode('BATTLE')">⚔️ 战斗 <small>选敌方清空地</small></button>
-          <button type="button" class="act-btn" @click="dominance">🏁 支配 <small>需 ≥10 声望</small></button>
-          <div class="battle-group">
-            <span>快速攻击：</span>
-            <button
-              v-for="p in snapshot.players.filter((x) => x.name !== myName)"
-              :key="p.seatNo"
-              type="button" class="act-btn small" @click="battleBySeat(p.seatNo)"
-            >{{ p.name }}</button>
-          </div>
-          <button type="button" class="act-btn end" @click="endTurn">⏭ 结束回合</button>
-        </div>
-        <p v-else class="hint">
-          {{ isConfirmPhase ? '黎明/夜晚需全员确认，确认后才能开始白天行动。' : '等待当前玩家结束回合…' }}
-        </p>
-      </section>
-
-      <!-- 手牌：接入卡面素材，双击查看技能效果 -->
-      <section v-if="inGame && snapshot.myHand.length" class="panel">
-        <h2>我的手牌 <small>（{{ snapshot.myHand.length }} 张 · 牌库 {{ snapshot.deckCount }}）</small></h2>
-        <div class="hand-row">
-          <button
-            v-for="card in snapshot.myHand"
-            :key="card.key"
-            type="button"
-            class="hand-card"
-            :class="{ selected: selectedCard === card.key, locked: !card.craftable && card.kind === 'CRAFT' }"
-            :style="{ '--suit': SUIT_META[card.suit.toLowerCase()]?.color ?? '#888' }"
-            :title="`${cardNameOf(card)} · ${card.kind === 'DOMINANCE' ? '支配卡' : SUIT_META[card.suit.toLowerCase()]?.zh + '花色'} · ${card.vp} 分${card.craftable ? ' · 可制作' : ''} · 双击查看技能`"
-            @click="selectedCard = selectedCard === card.key ? null : card.key"
-            @dblclick="showCardEffect(card)"
-          >
-            <img :src="`/art/root/library/card/${card.imageKey}.webp`" :alt="card.name" loading="lazy" />
-            <span class="hc-badge">{{ card.kind === 'DOMINANCE' ? '🏁' : SUIT_META[card.suit.toLowerCase()]?.emoji }}</span>
-          </button>
-        </div>
-        <div
-          v-if="activeCard"
-          class="card-effect"
-          :style="{ '--suit': SUIT_META[activeCard.suit.toLowerCase()]?.color ?? '#888' }"
-        >
-          <div class="ce-head">
-            <strong>{{ cardNameOf(activeCard) }}</strong>
-            <span>{{ activeCard.kind === 'DOMINANCE' ? '支配卡' : '制作卡' }} ·
-              {{ SUIT_META[activeCard.suit.toLowerCase()]?.zh }} · {{ activeCard.vp }} VP</span>
-            <button type="button" class="ce-close" @click="activeCard = null">✕</button>
-          </div>
-          <p>{{ cardEffectOf(activeCard) }}</p>
-        </div>
-        <p class="hint">单击选牌后再点「制作」可指定卡牌；双击卡面查看技能效果；置灰卡表示缺少对应花色的制作件。</p>
-      </section>
-
-      <!-- 我的派系面板：紧跟手牌下方 -->
-      <section v-if="inGame && myPanelSlot" class="panel faction-panel-section">
-        <h2>我的派系面板 <small>（{{ myFaction?.factionName ?? '当前派系' }}）</small></h2>
-        <img
-          class="faction-panel-art"
-          :src="myPanelUrl"
-          :alt="`${myFaction?.factionName ?? '当前派系'}面板正面`"
-          loading="lazy"
-        />
       </section>
 
       <section v-if="rankings.length" class="panel">
@@ -721,30 +988,73 @@ async function copyRoomId(): Promise<void> {
       </main>
 
       <aside class="right-rail">
-      <section class="panel">
-        <h2>行动播报</h2>
-        <ul class="event-list">
-          <li v-for="e in [...snapshot.events].reverse().slice(0, 14)" :key="e.seq">
-            <span class="ev-code">{{ e.code }}</span> {{ e.message }}
-          </li>
-          <li v-if="!snapshot.events.length" class="hint">暂无播报</li>
+      <section class="panel trait-panel">
+        <h2>派系被动技能 <small>（{{ myFaction?.factionName ?? '当前派系' }}）</small></h2>
+        <ul class="trait-list">
+          <li v-for="(tr, i) in myTraits" :key="i">{{ tr.zh }}</li>
+          <li v-if="!myTraits.length" class="hint">入座后显示该派系的被动技能。</li>
         </ul>
       </section>
 
-      <section class="panel chat-panel">
-        <h2>聊天</h2>
-        <div ref="chatBox" class="chat-box">
-          <div v-for="(m, i) in chatMessages" :key="i" class="chat-msg" :class="m.whoClass">
-            <strong>{{ m.who }}：</strong>{{ m.text }}
-          </div>
-          <div v-if="!chatMessages.length" class="hint">暂无消息</div>
+      <!-- 手牌：接入卡面素材，双击查看技能效果 -->
+      <section v-if="inGame && snapshot.myHand.length" class="panel hand-panel">
+        <h2>我的手牌 <small>（{{ snapshot.myHand.length }} 张 · 牌库 {{ snapshot.deckCount }}）</small></h2>
+        <div class="hand-row">
+          <button
+            v-for="card in snapshot.myHand"
+            :key="card.key"
+            type="button"
+            class="hand-card"
+            :class="{ selected: selectedCard === card.key, locked: !card.craftable && card.kind === 'CRAFT' }"
+            :style="{ '--suit': SUIT_META[card.suit.toLowerCase()]?.color ?? '#888' }"
+            @click="selectedCard = selectedCard === card.key ? null : card.key"
+            @dblclick="showCardEffect(card)"
+            @mouseenter="showHoverTip($event, card)"
+            @mouseleave="hideHoverTip"
+          >
+            <img :src="`/art/root/library/card/${card.imageKey}.webp`" :alt="card.name" loading="lazy" />
+            <span class="hc-badge">{{ card.kind === 'DOMINANCE' ? '🏁' : SUIT_META[card.suit.toLowerCase()]?.emoji }}</span>
+          </button>
         </div>
-        <div class="chat-input">
-          <el-input v-model="chatText" placeholder="说点什么…" @keyup.enter="sendChat" />
-          <el-button type="primary" @click="sendChat">发送</el-button>
+        <div
+          v-if="hoverTip"
+          class="card-hover-tip"
+          :style="{ left: `${hoverPos.x + 14}px`, top: `${hoverPos.y + 14}px` }"
+        >
+          <strong class="cht-name">{{ hoverTip.name }}</strong>
+          <div class="cht-row"><span>卡牌类型</span><b>{{ hoverTip.type }}</b></div>
+          <div class="cht-row"><span>制作费用</span><b>{{ hoverTip.workshopCost }}</b></div>
+          <p class="cht-effect">{{ hoverTip.effect }}</p>
+        </div>
+        <div
+          v-if="activeCard"
+          class="card-effect"
+          :style="{ '--suit': SUIT_META[activeCard.suit.toLowerCase()]?.color ?? '#888' }"
+        >
+          <div class="ce-head">
+            <strong>{{ cardNameOf(activeCard) }}</strong>
+            <span>{{ activeCard.kind === 'DOMINANCE' ? '支配卡' : '制作卡' }} ·
+              {{ SUIT_META[activeCard.suit.toLowerCase()]?.zh }} · {{ activeCard.vp }} VP</span>
+            <button type="button" class="ce-close" @click="activeCard = null">✕</button>
+          </div>
+          <p>{{ cardEffectOf(activeCard) }}</p>
+        </div>
+        <p class="hint">鼠标悬浮查看卡牌类型、效果与制作费用；单击选牌后再点「制作」可指定卡牌；双击卡面固定显示技能；置灰卡表示缺少对应花色的制作件。</p>
+      </section>
+
+      </aside>
+
+      <section class="panel faction-board">
+        <h2>派系建筑区 <small>（{{ myFaction?.factionName ?? '当前派系' }}）</small></h2>
+        <div class="faction-board-grid">
+          <div v-for="item in factionBoard" :key="item.label" class="fb-item">
+            <span class="fb-label">{{ item.label }}</span>
+            <strong class="fb-value">{{ item.value }}</strong>
+            <small class="fb-hint">{{ item.hint }}</small>
+          </div>
+          <p v-if="!factionBoard.length" class="hint">入座后显示你的派系建筑与资源。</p>
         </div>
       </section>
-      </aside>
     </div>
 
     <div v-else class="loading">正在进入房间…</div>
@@ -767,18 +1077,28 @@ async function copyRoomId(): Promise<void> {
   &.phase-night { background: linear-gradient(180deg, rgba(58, 82, 138, 0.28), transparent 58%); }
 }
 .room-body { display: flex; flex-direction: column; gap: 14px; }
+/* 对局区：页眉之下的「左阶段 / 中地图 / 右技能手牌」三栏 + 底部派系通栏 */
 .room-body.in-game {
   display: grid;
-  grid-template-columns: 212px minmax(0, 1fr) 280px;
+  grid-template-columns: 230px minmax(0, 1fr) 260px;
+  grid-template-areas:
+    'side main right'
+    'board board board';
   gap: 12px;
   align-items: start;
   margin-left: -16px;
+  > .side-rail { grid-area: side; }
+  > .game-main { grid-area: main; }
+  > .right-rail { grid-area: right; }
+  > .faction-board { grid-area: board; }
   @media (max-width: 1200px) {
-    grid-template-columns: 212px minmax(0, 1fr);
-    .right-rail { grid-column: 1 / -1; position: static; }
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-areas: 'side main' 'right right' 'board board';
+    .right-rail { position: static; }
   }
   @media (max-width: 760px) {
     grid-template-columns: 1fr;
+    grid-template-areas: 'side' 'main' 'right' 'board';
     margin-left: 0;
   }
 }
@@ -792,10 +1112,7 @@ async function copyRoomId(): Promise<void> {
 .right-rail {
   display: flex; flex-direction: column; gap: 14px; min-width: 0;
 }
-.right-rail {
-  position: sticky; top: 12px;
-  .chat-box { height: 220px; }
-}
+.right-rail { position: sticky; top: 12px; }
 .rail-card {
   background: var(--surface-1, #fff);
   border: 1px solid var(--line, #e5e7eb);
@@ -818,34 +1135,36 @@ async function copyRoomId(): Promise<void> {
   border-radius: 999px; background: var(--bg-soft, #f3f4f6); color: var(--muted, #6b7280);
   &.on { background: #2f7d4f; color: #fff; font-weight: 700; }
 } }
-.flow-list {
-  list-style: none; margin: 10px 0 0; padding: 0;
-  > li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; padding: 8px 0; border-top: 1px dashed var(--line, #e5e7eb); }
-  strong { font-size: 12px; }
-  ul { margin: 4px 0 0; padding-left: 14px; li { font-size: 11px; line-height: 1.6; color: var(--muted, #6b7280); } }
-  > li.current { background: rgba(47, 125, 79, 0.08); border-radius: 8px; }
-  > li.done .flow-dot { background: #2f7d4f; color: #fff; }
+/* 左栏三段式时段行动区 */
+.action-flow { padding: 0; overflow: hidden; }
+.flow-seg {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line, #e5e7eb);
+  &:last-child { border-bottom: none; }
+  h3 { margin: 0 0 8px; font-size: 13px; small { font-size: 11px; font-weight: 400; color: var(--muted, #6b7280); } }
+  &.current { background: rgba(47, 125, 79, 0.08); }
 }
-.flow-dot {
-  display: grid; place-items: center; width: 18px; height: 18px;
-  border: 1px solid var(--line, #e5e7eb); border-radius: 50%; font-size: 10px;
-}
-.rail-note { margin: 10px 0 0; font-size: 11px; color: var(--muted, #6b7280); line-height: 1.6; }
-.confirm-card { border-left-color: #e6a23c; }
-.confirm-btn {
-  width: 100%; margin-top: 8px; padding: 8px 0;
-  border: none; border-radius: 8px; background: #2f7d4f; color: #fff;
-  font-size: 13px; font-weight: 700; cursor: pointer;
-  &:disabled { background: var(--bg-soft, #e5e7eb); color: var(--muted, #6b7280); cursor: not-allowed; }
-}
-.confirm-list {
-  list-style: none; margin: 10px 0 0; padding: 0;
-  li {
-    display: flex; justify-content: space-between; gap: 6px;
-    padding: 4px 0; font-size: 11px; border-top: 1px dashed var(--line, #e5e7eb);
-    small { color: #b45309; }
-    &.ok small { color: #2f7d4f; }
+.day-actions { display: flex; flex-direction: column; gap: 10px; }
+.day-action-group {
+  border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 10px;
+  background: var(--surface-2, #f8fafc);
+  .dag-head {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+    color: var(--text, #1f2937); margin-bottom: 7px;
   }
+  .dag-step {
+    display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none;
+    border-radius: 50%; background: #2f7d4f; color: #fff; font-size: 11px;
+  }
+  .dag-items { display: flex; flex-wrap: wrap; gap: 6px; }
+  .day-item { padding: 6px 10px; font-size: 12px; small { display: inline; margin-left: 4px; font-size: 9px; } }
+  .day-item.pending { opacity: .62; border-style: dashed; cursor: help; }
+}
+.seg-lines {
+  list-style: none; margin: 0; padding: 0;
+  li { font-size: 11px; line-height: 1.6; color: var(--muted, #6b7280); padding: 2px 0 2px 10px; position: relative; }
+  li::before { content: '·'; position: absolute; left: 0; }
+  li.hint::before { display: none; }
 }
 .panel {
   background: var(--surface-1, #fff);
@@ -877,25 +1196,51 @@ async function copyRoomId(): Promise<void> {
 .seat-empty-hint { font-size: 12px; color: var(--muted, #6b7280); }
 .waiting-actions { margin-top: 16px; .primary { background: #2f7d4f; color: #fff; border: none; border-radius: 8px; padding: 10px 22px; font-size: 14px; cursor: pointer; &:disabled { opacity: .5; cursor: not-allowed; } } }
 
-.status-bar .status-main { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 15px; .tag { font-size: 12px; background: var(--bg-soft, #f3f4f6); border-radius: 999px; padding: 3px 10px; &.dom { background: #fef3c7; color: #92400e; } } }
-
-.score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; @media (max-width: 760px) { grid-template-columns: repeat(2, 1fr); } }
-.score-card {
-  border: 2px solid var(--line, #e5e7eb); border-top: 4px solid var(--faction, #888);
-  border-radius: 10px; padding: 10px; overflow: hidden;
-  &.active { box-shadow: 0 0 0 2px var(--faction, #888); }
-  &.mine { background: color-mix(in srgb, var(--faction, #888) 6%, transparent); }
+/* 中栏顶部：精简分数统计条（替代原状态栏） */
+.score-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px;
+  background: var(--surface-1, #fff); font-size: 13px;
+  .ss-item {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px; border: 1px solid transparent;
+    background: color-mix(in srgb, var(--faction, #888) 8%, transparent);
+    strong { color: var(--faction, #888); font-size: 15px; }
+    &.active { border-color: var(--faction, #888); box-shadow: 0 0 0 1px var(--faction, #888); }
+    &.mine { font-weight: 700; }
+  }
+  .ss-actions { margin-left: auto; font-size: 12px; color: var(--muted, #6b7280); }
+  .ss-dom { font-size: 12px; color: #92400e; background: #fef3c7; border-radius: 999px; padding: 3px 10px; }
 }
-.sc-head { display: flex; align-items: center; gap: 6px; }
-.sc-icon { font-size: 20px; }
-.sc-name { font-weight: 700; font-size: 13px; }
-.sc-you { font-size: 10px; color: #fff; background: var(--faction, #888); border-radius: 4px; padding: 1px 5px; }
-.sc-faction { font-size: 11px; color: var(--muted, #6b7280); margin: 2px 0 6px; }
-.sc-vp strong { font-size: 22px; }
-.sc-vp small { font-size: 11px; color: var(--muted, #6b7280); }
-.vp-track { height: 6px; background: var(--bg-soft, #f3f4f6); border-radius: 999px; overflow: hidden; margin: 6px 0; i { display: block; height: 100%; background: var(--faction, #888); } }
-.sc-meta { font-size: 11px; color: var(--muted, #6b7280); }
-.sc-detail { font-size: 10px; color: var(--faction, #888); margin-top: 2px; }
+
+/* 右栏：派系被动技能 */
+.trait-panel h2 { font-size: 14px; }
+.trait-list {
+  list-style: none; margin: 0; padding: 0;
+  li {
+    position: relative; padding: 6px 0 6px 14px; font-size: 12px; line-height: 1.6;
+    border-bottom: 1px dashed var(--line, #e5e7eb);
+    &::before { content: ''; position: absolute; left: 2px; top: 13px; width: 5px; height: 5px;
+      border-radius: 50%; background: #2f7d4f; }
+    &:last-child { border-bottom: none; }
+    &.hint::before { display: none; }
+  }
+}
+
+/* 底部通栏：派系建筑区（纯实时统计，无面板图） */
+.faction-board {
+  h2 { font-size: 14px; }
+  .faction-board-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .fb-item {
+    display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+    min-width: 190px; flex: 1 1 190px; padding: 10px 12px;
+    border: 1px solid var(--line, #e5e7eb); border-left: 3px solid #2f7d4f;
+    border-radius: 8px; background: var(--surface-2, #f8fafc);
+  }
+  .fb-label { font-size: 13px; font-weight: 700; }
+  .fb-value { font-size: 15px; color: #2f7d4f; }
+  .fb-hint { flex: 1 1 100%; font-size: 11px; color: var(--muted, #6b7280); }
+}
 
 /* 地图棋盘 */
 /* 地图棋盘：1:1 线稿风格，SVG 节点可直接点选 */
@@ -917,11 +1262,25 @@ async function copyRoomId(): Promise<void> {
 .node.ruled .node-circle { stroke: var(--rule); stroke-width: 2.6; }
 .node.mine .node-circle { fill: #fff3d6; }
 .node.selected .node-circle { stroke: #f59e0b; stroke-width: 3.2; }
+.node.move-source .node-circle { stroke: #2f7d4f; stroke-width: 3.6; stroke-dasharray: 3 1.2; }
+.node.martial .node-circle { stroke: #dc2626; stroke-width: 3; stroke-dasharray: 2 1; }
 .node.targetable:hover .node-circle { fill: #eaf6ee; }
+.node.setup-target .node-circle { fill: #fff7e6; stroke: #e8a33d; stroke-width: 3; stroke-dasharray: 2 1.4; }
+.node.setup-target:hover .node-circle { fill: #ffe9b8; }
 .node-name { font-size: 2.5px; fill: #4a3520; font-weight: 500; pointer-events: none; }
 .node-piece { font-size: 2.6px; fill: var(--pc, #222); pointer-events: none; }
 .clearing-detail { margin-top: 10px; font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted, #6b7280); }
+.clearing-detail .warn { color: #dc2626; font-weight: 600; }
 
+.setup-panel { border-left: 4px solid #e8a33d; }
+.setup-controls { margin-top: 10px; }
+.setup-options { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.setup-option {
+  border: 1px solid var(--line, #e5e7eb); background: var(--surface-1, #fff);
+  border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+  &:hover { border-color: #e8a33d; }
+  &.on { border-color: #e8a33d; background: #fff7e6; box-shadow: 0 0 0 2px #e8a33d; }
+}
 .action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .act-btn {
   border: 1px solid var(--line, #e5e7eb); background: var(--surface-1, #fff);
@@ -933,6 +1292,17 @@ async function copyRoomId(): Promise<void> {
   &:hover { border-color: #2f7d4f; }
 }
 .battle-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.move-panel {
+  margin-top: 10px; padding: 10px 12px; border: 1px dashed #2f7d4f; border-radius: 8px;
+  background: var(--surface-2, #f8fafc);
+}
+.move-choices { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; }
+.move-row { display: flex; align-items: center; gap: 6px; font-size: 12px;
+  button { width: 24px; height: 24px; border: 1px solid var(--line, #e5e7eb); border-radius: 6px;
+    background: var(--surface-1, #fff); cursor: pointer; }
+  select { border: 1px solid var(--line, #e5e7eb); border-radius: 6px; padding: 2px 4px; font-size: 12px; }
+  b { min-width: 16px; text-align: center; }
+}
 
 .hand-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .hand-card {
@@ -942,6 +1312,18 @@ async function copyRoomId(): Promise<void> {
   &.selected { box-shadow: 0 0 0 3px #f59e0b; }
   &.locked { filter: grayscale(.7); opacity: .6; }
   .hc-badge { position: absolute; left: 2px; top: 2px; font-size: 12px; background: rgba(255,255,255,.85); border-radius: 4px; padding: 0 3px; }
+}
+.card-hover-tip {
+  position: fixed; z-index: 3000; width: 224px; padding: 10px 12px; pointer-events: none;
+  border: 1px solid var(--line, #e5e7eb); border-radius: 8px;
+  background: var(--surface-1, #fff); color: var(--text, #1f2937);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  .cht-name { display: block; margin-bottom: 6px; font-size: 14px; }
+  .cht-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.8;
+    span { color: var(--muted, #6b7280); }
+    b { font-weight: 600; }
+  }
+  .cht-effect { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line, #e5e7eb); font-size: 12px; line-height: 1.6; }
 }
 .card-effect {
   margin-top: 10px; padding: 10px 12px;
@@ -953,20 +1335,10 @@ async function copyRoomId(): Promise<void> {
   .ce-close { margin-left: auto; border: none; background: transparent; cursor: pointer; color: var(--muted, #6b7280); }
   p { margin: 6px 0 0; font-size: 12px; line-height: 1.7; }
 }
-.faction-panel-art {
-  display: block; width: 100%; max-width: 760px; margin: 0 auto;
-  border-radius: 8px; border: 1px solid var(--line, #e5e7eb);
-}
-
 .rank-list { list-style: none; margin: 0; padding: 0; li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line, #e5e7eb); &.winner { background: #fef3c7; font-weight: 700; } } }
 .rank-no { width: 24px; text-align: center; color: var(--muted, #6b7280); }
 .rank-name { flex: 1; }
 .rank-faction { font-size: 12px; color: var(--muted, #6b7280); }
 .rank-vp { font-size: 13px; }
-.event-list { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; li { font-size: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line, #e5e7eb); } }
-.ev-code { font-size: 10px; color: #2f7d4f; background: #eaf6ee; border-radius: 3px; padding: 1px 4px; margin-right: 4px; }
-.chat-box { height: 160px; overflow-y: auto; border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
-.chat-msg { font-size: 13px; padding: 2px 0; &.system { color: #b45309; } &.spectator strong { color: #6b7280; } }
-.chat-input { display: flex; gap: 8px; }
 .loading { text-align: center; padding: 60px 0; color: var(--muted, #6b7280); }
 </style>

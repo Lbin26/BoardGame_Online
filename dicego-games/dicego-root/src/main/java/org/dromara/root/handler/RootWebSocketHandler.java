@@ -62,6 +62,7 @@ public class RootWebSocketHandler extends AbstractGameWebSocketHandler<RootRoom>
         if (messageType == null) return;
         switch (messageType) {
             case START_GAME -> handleStartGame(session, room, roomId, playerName);
+            case SETUP_CHOICE -> handleSetupChoice(session, room, roomId, playerName, node);
             case ACTION -> handleAction(session, room, roomId, playerName, node);
             case END_TURN -> handleEndTurn(session, room, roomId, playerName);
             case CONFIRM_PHASE -> handleConfirmPhase(session, room, roomId, playerName);
@@ -86,6 +87,38 @@ public class RootWebSocketHandler extends AbstractGameWebSocketHandler<RootRoom>
         broadcastState(roomId, room);
     }
 
+    private void handleSetupChoice(WebSocketSession session, RootRoom room, String roomId,
+                                   String playerName, JsonNode node) {
+        JsonNode payload = node.path("payload");
+        RootEngine.SetupChoice choice = new RootEngine.SetupChoice(
+            textOrNull(payload, "clearingId"),
+            textOrNull(payload, "buildingType"),
+            textOrNull(payload, "leaderKey"),
+            textOrNull(payload, "vagabondKey"),
+            List.of());
+        RootEngine.SetupResult result = room.setupChoice(playerName, choice);
+        if (result != RootEngine.SetupResult.SUCCESS) {
+            sendReject(session, roomId, "SETUP_CHOICE", result.name(), setupRejectMessage(result));
+            return;
+        }
+        // 布置阶段每次选择都会改变可见信息，直接全量推送
+        broadcastState(roomId, room);
+    }
+
+    private static String setupRejectMessage(RootEngine.SetupResult result) {
+        return switch (result) {
+            case NOT_SETUP -> "当前不是布置阶段";
+            case NOT_ACTOR -> "还没轮到你布置";
+            case INVALID_STAGE -> "当前步骤无需选择";
+            case INVALID_CHOICE -> "布置选项无效";
+            case NOT_CORNER -> "请选择地图角落的清空地";
+            case NOT_ADJACENT -> "请选择与城堡相邻的清空地";
+            case SLOT_TAKEN -> "该清空地建筑槽已满";
+            case DUPLICATE -> "该清空地已经布置过建筑";
+            default -> "无法完成布置";
+        };
+    }
+
     private void handleAction(WebSocketSession session, RootRoom room, String roomId,
                               String playerName, JsonNode node) {
         String rawAction = node.path("payload").path("action").asText();
@@ -97,12 +130,21 @@ public class RootWebSocketHandler extends AbstractGameWebSocketHandler<RootRoom>
         JsonNode payload = node.path("payload");
         JsonNode targetNode = payload.path("targetSeatNo");
         Integer targetSeatNo = targetNode.isMissingNode() || targetNode.isNull() ? null : targetNode.asInt();
+        // MOVE 可传 pieces: { WARRIOR: 2, TOKEN: 1, "BUILDING:WORKSHOP": 1 }
+        Map<String, Integer> pieces = new LinkedHashMap<>();
+        JsonNode piecesNode = payload.path("pieces");
+        if (piecesNode.isObject()) {
+            for (Map.Entry<String, JsonNode> e : piecesNode.properties()) {
+                pieces.put(e.getKey(), e.getValue().asInt(0));
+            }
+        }
         RootEngine.ActionParams params = new RootEngine.ActionParams(
             targetSeatNo,
             textOrNull(payload, "clearingId"),
             textOrNull(payload, "targetClearingId"),
             textOrNull(payload, "cardKey"),
-            payload.path("count").asInt(0));
+            payload.path("count").asInt(0),
+            pieces);
 
         long before = room.eventSeq();
         RootEngine.ActionResult result = room.act(playerName, action, params);
@@ -156,6 +198,7 @@ public class RootWebSocketHandler extends AbstractGameWebSocketHandler<RootRoom>
             case NO_SLOTS -> "该清空地建筑槽已满";
             case NO_RESOURCE -> "资源不足（木材/士兵/制作件）";
             case NO_CARD -> "手牌中没有可用卡牌";
+            case NO_SUPPORTER -> "民意牌不足，无法进入敌方重兵把守的清空地";
             case GAME_OVER -> "对局已结束";
             case NOT_PLAYING -> "对局尚未开始";
             default -> "无法执行行动";

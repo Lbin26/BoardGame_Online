@@ -52,16 +52,17 @@ describe('game definitions', () => {
     expect(toCatalogGames([])).toEqual([])
   })
 
-  it('施工中游戏即便后端返回 playable=1 也强制下线', () => {
+  it('root 已解锁：后端 playable=1 时正常上线，不再被强制下线', () => {
     const games = toCatalogGames([{
       gameCode: 'root',
       gameName: '茂林源记 Root',
       zoneCode: 'strategy',
       playable: true,
-      description: '森林夺权',
+      description: '森林夺权 · 不对称派系 · 2-4 人',
       createTime: null,
     }])
-    expect(games[0]).toMatchObject({ key: 'root', playable: false, statusText: '施工中' })
-    expect(games[0].desc).toContain('施工中')
+    expect(games[0]).toMatchObject({ key: 'root', playable: true })
+    expect(games[0].statusText).toBeUndefined()
+    expect(games[0].desc).not.toContain('施工中')
   })
 })

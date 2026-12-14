@@ -84,4 +84,61 @@ class RaceSessionAbilityTest {
         assertEquals(RaceSession.RollReason.OK, out.reason());
         assertFalse(out.chainTruncated());
     }
+
+    @Test
+    void trippedTurnStillFiresReactionAbilities() {
+        // 狂野面格 5 是绊倒格；被绊倒的回合只跳过主移动，跟班仍应在别人骰 6 时 +2
+        RaceSession race = new RaceSession(2, List.of(e(1, "dummy"), e(2, "lackey")),
+            FullAbilities.registry());
+        race.roll(1, 5);
+        race.roll(2, 3);
+        RaceSession.RollOutcome out = race.roll(1, 6);
+        assertEquals(RaceSession.RollReason.TRIPPED_SKIP, out.reason());
+        assertEquals(2, race.extraScoreBySeat().get(2), "绊倒回合的反应能力仍触发");
+    }
+
+    @Test
+    void sisyphusWarpOnSixCancelsMainMove() {
+        RaceSession race = new RaceSession(1, List.of(e(1, "sisyphus"), e(2, "dummy")),
+            FullAbilities.registry());
+        race.applyPreRace();
+        race.roll(1, 6);
+        assertEquals(0, race.racers().get(0).position(), "骰6应传送回起点并代替移动，不能再走6格");
+    }
+
+    @Test
+    void bananaTriggersOnFinalModifiedMove() {
+        // 座位1 香蕉先走到 5；座位2 飞艇从 0 骰 3 → 修正后走 6 格越过它；旧逻辑用原始骰点预判不会触发
+        RaceSession race = new RaceSession(1, List.of(e(1, "banana"), e(2, "blimp")),
+            FullAbilities.registry());
+        race.roll(1, 5);
+        RaceSession.RollOutcome out = race.roll(2, 3);
+        assertTrue(out.abilityChain().stream().anyMatch(s -> s.startsWith("banana@seat1")),
+            "修正后的最终路径越过香蕉应触发绊倒");
+        assertTrue(race.racers().get(1).tripped());
+    }
+
+    @Test
+    void effectiveKeyReflectsCopyDelegations() {
+        RaceSession.CopyBinding binding = new RaceSession.CopyBinding(1, "genius", 2);
+        RaceSession fixed = new RaceSession(1, List.of(e(1, "egg"), e(2, "sisyphus")),
+            FullAbilities.registry(), List.of(binding));
+        assertEquals("genius", fixed.effectiveKeyOfLane(1), "蛋蛋复制的能力应作为选项生成依据");
+
+        RaceSession mimic = new RaceSession(org.dromara.magicalathlete.engine.RaceTrack.Side.MILD,
+            List.of(e(1, "copycat"), e(2, "legs")), List.of(2, 1), FullAbilities.registry(), List.of());
+        mimic.roll(2, 4); // 座位2 先手领先，模仿猫随后复制大长腿
+        assertEquals("legs", mimic.effectiveKeyOfLane(1), "模仿猫动态委托也要反映到可选能力");
+    }
+
+    @Test
+    void eliminatedRacerStaysEliminatedAndSkipped() {
+        RaceSession race = new RaceSession(1, List.of(e(1, "dummy"), e(2, "mouth")),
+            FullAbilities.registry());
+        race.roll(1, 4); // 座位1 先走到 4
+        RaceSession.RollOutcome out = race.roll(2, 4); // 大嘴怪停入同格并淘汰
+        assertTrue(out.abilityChain().stream().anyMatch(s -> s.startsWith("mouth@seat2")));
+        assertTrue(race.racers().stream().filter(s -> s.seatNo() == 1).findFirst().orElseThrow().eliminated());
+        assertEquals(2, race.currentSeatNo(), "被淘汰者不应再获得行动机会");
+    }
 }

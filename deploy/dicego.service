@@ -11,6 +11,12 @@ WorkingDirectory=/opt/dicego/server
 Environment=LANG=C.UTF-8
 Environment=LC_ALL=C.UTF-8
 Environment=JAVA_OPTS=-Djava.security.egd=file:/dev/./urandom
+# ---- 设计工作台的内部 Node 服务（由后端启动时自动拉起）----
+# 显式写死仓库根，避免 design-server 从 dist 目录逐级向上猜路径；
+# 发布包会把 design/samples 与 .claude/skills/.../mechanisms.md 一并放到 /opt/dicego 下。
+Environment=DESIGN_REPO_ROOT=/opt/dicego
+Environment=DESIGN_UI_DIST=/opt/dicego/www
+Environment=DESIGN_UPSTREAM=http://127.0.0.1:8080
 # 2 核 2G 机器不要盲目放大堆：JDK21 默认 MaxHeapSize 约为物理内存 1/4（≈435M），
 # 实测配合 mysqld 后 cgroup 约 900M、可稳定运行。v6.0.3 曾尝试
 #   -Xms256m -Xmx768m -XX:MaxMetaspaceSize=256m

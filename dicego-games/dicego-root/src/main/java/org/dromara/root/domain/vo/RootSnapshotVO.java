@@ -21,8 +21,12 @@ public record RootSnapshotVO(
     List<PlayerVO> players,
     List<ClearingVO> clearings,
     List<CardVO> myHand,
+    /** 仅联盟本人可见的民意牌堆；他人为空 */
+    List<CardVO> mySupporters,
     int deckCount,
     DominanceVO dominance,
+    /** SETUP 阶段的配置；非 SETUP 为 null */
+    SetupVO setup,
     List<EventVO> events,
     List<RankingVO> rankings
 ) {
@@ -39,8 +43,32 @@ public record RootSnapshotVO(
         int warriors,
         int buildings,
         int tokens,
-        String scoreDetail
+        String scoreDetail,
+        String leaderKey,
+        String vagabondKey,
+        int supporterCount,
+        /** 按花色统计的可用制作件；BIRD 为万能件总数 */
+        Map<String, Integer> craftPieces
     ) {
+    }
+
+    /** SETUP 当前步骤与合法选项；clearings 为当前可点选的清空地 */
+    public record SetupVO(
+        String stage,
+        int actorSeatNo,
+        String hint,
+        List<String> clearings,
+        List<String> buildings,
+        List<OptionVO> leaders,
+        List<OptionVO> vagabonds
+    ) {
+    }
+
+    public record OptionVO(String key, String label, String detail) {
+    }
+
+    /** 一处清空地的统治分：只有士兵+建筑计入，标记与游侠棋子为 0 */
+    public record RuleScoreVO(int seatNo, int score) {
     }
 
     /** 一处清空地及其上的棋子（count 为该玩家在该地的同类棋子数） */
@@ -50,12 +78,22 @@ public record RootSnapshotVO(
         String suit,
         int slots,
         int rulerSeatNo,
-        List<PieceVO> pieces
+        List<PieceVO> pieces,
+        /** 各派系在该地的统治分，用于前端说明为何无人统治 */
+        List<RuleScoreVO> ruleScores,
+        /** 建筑子类型 → 数量（KEEP 是标记，不计入） */
+        Map<String, Integer> buildingCounts
     ) {
+        public ClearingVO(String id, String name, String suit, int slots, int rulerSeatNo, List<PieceVO> pieces) {
+            this(id, name, suit, slots, rulerSeatNo, pieces, List.of(), Map.of());
+        }
     }
 
-    /** kind: WARRIOR / BUILDING / TOKEN / RUIN */
-    public record PieceVO(int seatNo, String kind, int count) {
+    /** kind: WARRIOR / BUILDING / TOKEN / RUIN；subtype 仅 BUILDING 有意义 */
+    public record PieceVO(int seatNo, String kind, int count, String subtype) {
+        public PieceVO(int seatNo, String kind, int count) {
+            this(seatNo, kind, count, null);
+        }
     }
 
     /** 手牌；craftable 表示当前是否具备制作条件（供前端置灰） */
@@ -66,7 +104,9 @@ public record RootSnapshotVO(
         String kind,
         int vp,
         boolean craftable,
-        String imageKey
+        String imageKey,
+        int craftCost,
+        String effect
     ) {
     }
 
@@ -83,6 +123,6 @@ public record RootSnapshotVO(
     /** 等待中快照（引擎尚未创建时由房间给出） */
     public static RootSnapshotVO waiting() {
         return new RootSnapshotVO("WAITING", "", 0, 0, 30, 0, List.of(),
-            List.of(), List.of(), List.of(), 0, null, List.of(), List.of());
+            List.of(), List.of(), List.of(), List.of(), 0, null, null, List.of(), List.of());
     }
 }

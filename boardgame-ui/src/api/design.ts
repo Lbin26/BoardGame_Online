@@ -7,13 +7,19 @@ export interface SampleEntry {
   doc: Record<string, any>
 }
 
-/** 机制速查条目（五要素） */
+/** 机制速查条目（五要素 + 词汇表体验词/分区） */
 export interface MechanismDetail {
   key: string
   name: string
   nameEn: string
   zone: string
   elements: Record<string, string>
+  /** 玩家常用说法，供体验词检索 */
+  experiences?: string[]
+  /** 英文分区 key（可多区） */
+  zones?: string[]
+  /** 中文别名 */
+  aliases?: string[]
 }
 
 /** 单次模拟返回体（md/json 与 CLI 报告逐位一致） */
@@ -23,6 +29,7 @@ export interface RunResponse {
   json: string
   seed: number
   runs: number
+  flags?: BalanceFlag[]
 }
 
 /** 关键词重组草案返回体 */
@@ -46,6 +53,7 @@ export interface SweepResponse {
   rows: { value: number | string; result: Record<string, unknown> }[]
   md: string
   json: string
+  flags?: BalanceFlag[]
 }
 
 /** 样本列表 */
@@ -61,6 +69,14 @@ export function getMechanisms(): Promise<MechanismDetail[]> {
 /** 校验游戏文档文本 */
 export function validateGame(text: string): Promise<{ ok: boolean; errors: string[] }> {
   return rawRequest.post('/design-api/validate', { text })
+}
+
+/** 平衡红旗提示（服务端 detectBalanceFlags/detectSweepFlags 输出） */
+export interface BalanceFlag {
+  level: 'red' | 'amber'
+  title: string
+  detail: string
+  rubric?: string
 }
 
 /** 运行模拟：timeout 30000 覆盖实例默认 10s（worker 预算 15s，Review Focus #5） */

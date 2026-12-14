@@ -71,7 +71,7 @@ describe('profile page', () => {
     expect(checked).toEqual(['card', 'abstract'])
   })
 
-  it('submits joined zone keys and refreshes store then navigates', async () => {
+  it('submits joined zone keys and refreshes store without navigating', async () => {
     const w = mountProfile()
     await flushPromises()
     await w.find('input[placeholder="请输入昵称"]').setValue('新昵称')
@@ -86,7 +86,7 @@ describe('profile page', () => {
       favGameTypes: 'card,abstract',
     })
     expect(mocks.store.fetchProfile).toHaveBeenCalledOnce()
-    expect(mocks.push).toHaveBeenCalledWith('/lobby')
+    expect(mocks.push).not.toHaveBeenCalled()
   })
 
   it('does not submit when nickName is empty', async () => {
@@ -142,57 +142,7 @@ describe('profile page', () => {
     expect(mocks.api.uploadAvatar).not.toHaveBeenCalled()
   })
 
-  it('最近对局：渲染游戏名与结果', async () => {
-    mocks.matchApi.getRecentMatches.mockResolvedValue({
-      success: true,
-      matches: [
-        {
-          matchNo: 'M2',
-          gameCode: 'halli_galli',
-          playerCount: 4,
-          seatNo: 1,
-          rankNo: 1,
-          score: 56,
-          win: true,
-          status: '2',
-          startTime: '2026-11-21T20:00:00',
-          endTime: '2026-11-21T20:12:00',
-        },
-        {
-          matchNo: 'M1',
-          gameCode: 'splendor',
-          playerCount: 2,
-          seatNo: 2,
-          rankNo: 2,
-          score: 9,
-          win: false,
-          status: '2',
-          startTime: '2026-11-20T19:00:00',
-          endTime: null,
-        },
-      ],
-    })
-
-    const w = mountProfile()
-    await flushPromises()
-    const items = w.findAll('.recent-item')
-    expect(items).toHaveLength(2)
-    // halli_galli 通过 gameAdapters 反查为中文名，而不是直接显示编码
-    expect(items[0].find('.recent-game').text()).toBe('德国心脏病 Halli Galli')
-    expect(items[0].find('.recent-result').text()).toBe('胜')
-    expect(items[0].find('.recent-meta').text()).toContain('4 人')
-    expect(items[1].find('.recent-result').text()).toBe('第 2 名')
-  })
-
-  it('最近对局：接口失败时按空列表处理', async () => {
-    mocks.matchApi.getRecentMatches.mockRejectedValueOnce(new Error('401'))
-    const w = mountProfile()
-    await flushPromises()
-    expect(w.findAll('.recent-item')).toHaveLength(0)
-    expect(w.find('.recent-empty').text()).toContain('还没有对局记录')
-  })
-
-  it('全部战局：分页接口按当前页码请求并渲染明细', async () => {
+  it('战局记录：分页接口按当前页码请求并渲染明细', async () => {
     mocks.matchApi.getAllMatches.mockResolvedValue({
       success: true,
       total: 1,
@@ -216,7 +166,7 @@ describe('profile page', () => {
     const w = mountProfile()
     await flushPromises()
     expect(mocks.matchApi.getAllMatches).toHaveBeenCalledWith(1, 10)
-    expect(w.find('.all-card').text()).toContain('全部战局')
+    expect(w.find('.all-card').text()).toContain('战局记录')
     expect(w.find('.all-card').text()).toContain('德国心脏病 Halli Galli')
     expect(w.find('.all-card').text()).toContain('42')
   })

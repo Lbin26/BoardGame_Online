@@ -98,6 +98,27 @@
   --shadow-2: 0 18px 44px -16px rgba(20, 24, 48, 0.22);
 }
 
+/* Element Plus 文本/表面统一跟随 DiceGo 主题 token。
+   这里只映射引用，不再按主题重复声明；--ink/--muted/--surface-* 已随主题切换。 */
+:root {
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink);
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: var(--muted);
+  --el-text-color-disabled: var(--muted);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-border-color-extra-light: var(--line);
+  --el-bg-color: var(--surface-1);
+  --el-bg-color-page: var(--bg-base);
+  --el-bg-color-overlay: var(--surface-3);
+  --el-fill-color-blank: var(--surface-1);
+  --el-fill-color: var(--surface-2);
+  --el-fill-color-light: var(--surface-2);
+  --el-fill-color-lighter: var(--surface-2);
+}
+
 html,
 body,
 #app {

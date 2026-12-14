@@ -30,12 +30,28 @@ public final class FullAbilities {
          // M5 跳跳蟾蜍：特殊移动在 RaceSession 引擎里实现，无事件 handler
          .registerEngineManaged("leaptoad")
          // M5 幕后军师：预测冠军跨回合判定也在 RaceSession 引擎里实现
-         .registerEngineManaged("mastermind");
+         .registerEngineManaged("mastermind")
+         // 重掷类由房间层实现：登记为委托实现，允许蛋蛋/双胞胎/模仿猫复制过来
+         .registerDelegated("magician")
+         .registerDelegated("dicemonger");
         return r;
     }
 
     /** 当前开放的全部选手 key（D10 牌池过滤）：M3 12 + M4 12 + warp 4 */
     public static final List<String> ENABLED_KEYS = buildKeys();
+
+    /**
+     * 真实牌池：在事件注册表之上补上房间层已实现的重掷类（魔术师/骰子商人）。
+     * 决斗家尚未实现，暂不进池，避免抽到后技能永远不触发。
+     */
+    public static final List<String> PLAYABLE_KEYS = buildPlayableKeys();
+
+    private static List<String> buildPlayableKeys() {
+        List<String> out = new ArrayList<>(ENABLED_KEYS);
+        out.add("magician");
+        out.add("dicemonger");
+        return List.copyOf(out);
+    }
 
     private static List<String> buildKeys() {
         List<String> out = new ArrayList<>(StandardAbilities.ENABLED_KEYS);

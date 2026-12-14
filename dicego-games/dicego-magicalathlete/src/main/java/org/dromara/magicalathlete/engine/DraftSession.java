@@ -1,6 +1,7 @@
 package org.dromara.magicalathlete.engine;
 
 import org.dromara.magicalathlete.domain.Racer;
+import org.dromara.magicalathlete.engine.ability.FullAbilities;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -49,7 +50,7 @@ public class DraftSession {
     public DraftSession(long seed, int playerCount, RaceVariant variant) {
         this.playerCount = playerCount;
         this.variant = variant == null ? RaceVariant.defaultOf(playerCount) : variant;
-        this.deck = new ArrayDeque<>(RacerCatalog.shuffled(seed));
+        this.deck = new ArrayDeque<>(RacerCatalog.shuffled(seed, FullAbilities.PLAYABLE_KEYS));
         for (int i = 1; i <= playerCount; i++) {
             hands.put(i, new ArrayList<>());
         }

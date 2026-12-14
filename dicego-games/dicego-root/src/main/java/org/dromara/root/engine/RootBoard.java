@@ -58,6 +58,26 @@ public final class RootBoard {
         new Clearing("c12", "火狐坡", Suit.FOX, 1, 89, 85, false)
     );
 
+    /**
+     * 地图四角。当前拓扑没有度数 1 的节点，角落只能按坐标显式声明。
+     * 四角各恰好 3 个邻居，对应猫开局 3 座建筑与 3 个相邻布置位。
+     */
+    public static final List<String> CORNER_IDS = List.of("c1", "c3", "c10", "c12");
+
+    /** 角落对角映射：猫选城堡后，鹰巢放在对角角落 */
+    private static final Map<String, String> OPPOSITE_CORNER = Map.of(
+        "c1", "c12", "c12", "c1",
+        "c3", "c10", "c10", "c3"
+    );
+
+    public static boolean isCorner(String id) {
+        return id != null && CORNER_IDS.contains(id);
+    }
+
+    public static String oppositeCorner(String id) {
+        return id == null ? null : OPPOSITE_CORNER.get(id);
+    }
+
     /** 道路 22 条，与前端 RootBoard.PATH_LINKS 一致 */
     public static final List<String[]> PATHS = List.of(
         new String[]{"c1", "c2"}, new String[]{"c2", "c3"},

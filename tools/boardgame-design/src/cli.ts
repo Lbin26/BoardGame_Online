@@ -1,4 +1,4 @@
-/** CLI：validate / dice / cards / economy / conflict / sweep（配置驱动）+ dice/cards ad-hoc（非证据） */
+/** CLI：validate / dice / cards / economy / conflict / scoring / hand / sweep（配置驱动）+ dice/cards ad-hoc（非证据） */
 import { parseArgs } from 'node:util'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -47,7 +47,7 @@ function runValidate(args: string[]): void {
   }
 }
 
-function runConfigSim(sim: 'dice' | 'cards' | 'economy' | 'conflict' | 'sweep', args: string[]): void {
+function runConfigSim(sim: 'dice' | 'cards' | 'economy' | 'conflict' | 'scoring' | 'hand' | 'sweep', args: string[]): void {
   const { values } = parseArgs({
     args,
     options: { config: { type: 'string' }, out: { type: 'string' } },
@@ -165,10 +165,12 @@ function main(): void {
         return rest.includes('--config') ? runConfigSim('cards', rest) : runAdHocCards(rest)
       case 'economy':
       case 'conflict':
+      case 'scoring':
+      case 'hand':
       case 'sweep':
         return runConfigSim(cmd, rest)
       default:
-        throw new Error(`未知子命令: ${cmd ?? '(空)'}（允许 remix/validate/dice/cards/economy/conflict/sweep）`)
+        throw new Error(`未知子命令: ${cmd ?? '(空)'}（允许 remix/validate/dice/cards/economy/conflict/scoring/hand/sweep）`)
     }
   } catch (e) {
     const err = e as NodeJS.ErrnoException

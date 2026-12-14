@@ -43,6 +43,7 @@ import {
 } from '@/constants/rootLibrary'
 import {
   CARD_TRANSLATIONS,
+  cardHoverInfo,
   cardTranslation,
   panelGuide,
   type PanelSection,
@@ -156,6 +157,25 @@ function openAsset(asset: LibraryAsset): void {
 }
 function closePanel(): void {
   lightbox.value = null
+}
+
+/** 鼠标悬浮卡牌译文：卡名 / 卡牌类型 / 效果 / 制作所需工坊费用 */
+const cardTip = ref<ReturnType<typeof cardHoverInfo> | null>(null)
+const tipPos = ref({ x: 0, y: 0 })
+function showCardTip(event: MouseEvent, key: string, kind: string, fallbackEffect: string, suitZh?: string): void {
+  cardTip.value = cardHoverInfo(key, { kind, effect: fallbackEffect, suitZh })
+  tipPos.value = { x: event.clientX, y: event.clientY }
+}
+function hideCardTip(): void {
+  cardTip.value = null
+}
+const SUIT_ZH_SHORT: Record<string, string> = { bird: '鸟', bunny: '兔', fox: '狐', mouse: '鼠' }
+const CARD_CATEGORY_KIND: Record<string, string> = { 制作卡: 'craft', 支配卡: 'dominance', 伏击牌: 'ambush' }
+function showGalleryTip(event: MouseEvent, card: (typeof CARDS)[number]): void {
+  showCardTip(event, card.key, CARD_CATEGORY_KIND[card.category] ?? 'craft', card.text, SUIT_ZH_SHORT[card.suit])
+}
+function showLibraryTip(event: MouseEvent, asset: LibraryAsset): void {
+  showCardTip(event, asset.id, 'craft', '官方卡面素材，暂无中文译文')
 }
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') closePanel()
@@ -338,7 +358,13 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </div>
         <div class="card-gallery">
           <article v-for="c in CARDS" :key="c.key" class="card-gallery-item">
-            <button type="button" class="card-gallery-btn" @click="openCard(c)">
+            <button
+              type="button"
+              class="card-gallery-btn"
+              @click="openCard(c)"
+              @mouseenter="showGalleryTip($event, c)"
+              @mouseleave="hideCardTip"
+            >
               <img :src="slotUrl(c.slot)" :alt="c.slot.label" loading="lazy" />
             </button>
             <div class="card-gallery-meta">
@@ -401,8 +427,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
             :key="asset.id"
             type="button"
             class="library-card"
-            :title="`放大查看：${asset.label}`"
             @click="openAsset(asset)"
+            @mouseenter="showLibraryTip($event, asset)"
+            @mouseleave="hideCardTip"
           >
             <img :src="`${ROOT_ART_BASE}/library/${asset.path}`" :alt="asset.label" loading="lazy" />
             <span class="library-label">{{ cardTranslation(asset.id)?.name ?? asset.label }}</span>
@@ -577,6 +604,17 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       <span>茂林源记 Root · 策略/重策区板块</span>
       <span class="footer-note">资料来源：Law of Root、Learning to Play、LederCards 卡面/规则仓库与用户提供的角色面板 PDF</span>
     </footer>
+
+    <div
+      v-if="cardTip"
+      class="card-hover-tip"
+      :style="{ left: `${tipPos.x + 14}px`, top: `${tipPos.y + 14}px` }"
+    >
+      <strong class="cht-name">{{ cardTip.name }}</strong>
+      <div class="cht-row"><span>卡牌类型</span><b>{{ cardTip.type }}</b></div>
+      <div class="cht-row"><span>制作费用</span><b>{{ cardTip.workshopCost }}</b></div>
+      <p class="cht-effect">{{ cardTip.effect }}</p>
+    </div>
   </div>
 </template>
 
@@ -1625,6 +1663,18 @@ code {
 }
 .footer-note {
   opacity: 0.8;
+}
+
+.card-hover-tip {
+  position: fixed; z-index: 3000; width: 232px; padding: 10px 12px; pointer-events: none;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-1);
+  .cht-name { display: block; margin-bottom: 6px; font-size: 14px; }
+  .cht-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.8;
+    span { color: var(--muted); }
+    b { font-weight: 600; }
+  }
+  .cht-effect { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12px; line-height: 1.6; }
 }
 
 @media (max-width: 820px) {

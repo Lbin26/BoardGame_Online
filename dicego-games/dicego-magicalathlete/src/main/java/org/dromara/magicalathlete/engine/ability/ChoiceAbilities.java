@@ -38,9 +38,9 @@ public final class ChoiceAbilities {
             if (self == null || other == null || self.finishRank > 0 || target == h) return List.of();
             List<Effect> out = new ArrayList<>();
             out.add(new Effect(EffectType.CANCEL_MOVE, h, h, 0,
-                "flip_flop@seat" + h + ":cancel-main"));
+                "flip_flop@seat" + h + ":CANCEL_MOVE:cancel-main"));
             out.add(new Effect(EffectType.SWAP_POSITION, h, target, 0,
-                "flip_flop@seat" + h + ":swap@seat" + target));
+                "flip_flop@seat" + h + ":SWAP_POSITION:swap@seat" + target));
             return out;
         });
 
@@ -53,7 +53,7 @@ public final class ChoiceAbilities {
             AbilityContext.Seat other = ctx.seat(target);
             if (self == null || other == null || other.finishRank > 0 || target == h) return List.of();
             return List.of(new Effect(EffectType.MOVE_TO, h, target, self.position,
-                "hypnotist@seat" + h + ":warp@seat" + target + "->" + self.position));
+                "hypnotist@seat" + h + ":MOVE_TO:warp@seat" + target + "->" + self.position));
         });
 
         // 电灯泡：回合初传送至恰有两名其他选手的格（之后仍有主移动）
@@ -65,7 +65,7 @@ public final class ChoiceAbilities {
             long others = occupants.stream().filter(s -> s.seatNo != h && s.finishRank == 0).count();
             if (others != 2) return List.of();
             return List.of(new Effect(EffectType.MOVE_TO, h, h, space,
-                "third_wheel@seat" + h + ":warp->" + space));
+                "third_wheel@seat" + h + ":MOVE_TO:warp->" + space));
         });
 
         // 吸盘鱼：本回合传送到被跟随者当前格并取消主移动（简化版，见类注释）
@@ -78,9 +78,9 @@ public final class ChoiceAbilities {
             if (self == null || other == null || other.finishRank > 0 || target == h) return List.of();
             List<Effect> out = new ArrayList<>();
             out.add(new Effect(EffectType.CANCEL_MOVE, h, h, 0,
-                "suckerfish@seat" + h + ":follow-cancel"));
+                "suckerfish@seat" + h + ":CANCEL_MOVE:follow-cancel"));
             out.add(new Effect(EffectType.MOVE_TO, h, h, other.position,
-                "suckerfish@seat" + h + ":follow@seat" + target + "->" + other.position));
+                "suckerfish@seat" + h + ":MOVE_TO:follow@seat" + target + "->" + other.position));
             return out;
         });
     }

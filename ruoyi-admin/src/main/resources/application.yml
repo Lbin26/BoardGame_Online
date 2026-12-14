@@ -5,6 +5,14 @@ dicego:
     cleanup:
       # 未收尾对局的超时阈值：创建超过此时长且状态仍为初始化/进行中的对局会被清理（默认 1 小时）；已结束对局不受影响
       max-age-hours: 1
+  # 设计工作台的内部 Node 服务：由后端启动时自动拉起，/design-api 反代过来
+  design:
+    enabled: true
+    port: 8090
+    # Node 主进程老生代堆上限：与 JVM 共存于 2 核 2G 机器，必须封顶防止整机 OOM
+    node-args: --max-old-space-size=256
+    # 模拟 worker 堆上限（MB）：同时只跑一个模拟，最坏约 640MB
+    sim-heap-mb: 384
 
 # 开发环境配置
 server:
@@ -120,6 +128,8 @@ security:
     - /api/snail/chat/**
     - /ws/chess
     - /ws/chess/**
+    - /design-api/**
+
     - /api/chess/**
     - /ws/splendor
     - /ws/splendor/**

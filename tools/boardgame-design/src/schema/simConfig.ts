@@ -6,7 +6,7 @@ import { GameDocSchema, type GameDoc } from './game.js'
 
 export const SimConfigSchema = z.object({
   game: z.string().min(1),
-  sim: z.enum(['dice', 'cards', 'economy', 'conflict']),
+  sim: z.enum(['dice', 'cards', 'economy', 'conflict', 'scoring', 'hand']),
   from: z.string().min(1),
   seed: z.number().int().default(42),
   runs: z.number().int().min(1).default(10000),

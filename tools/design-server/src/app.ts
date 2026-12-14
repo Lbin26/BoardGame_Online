@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs'
 import { resolvePaths } from './paths.js'
 import { HttpError, sendJson, readBody } from './http.js'
 import { loadSamples } from './samples.js'
-import { parseMechanismsMd } from './mechanisms.js'
+import { parseMechanismsMd, attachVocabulary } from './mechanisms.js'
 import { validateText } from '../../boardgame-design/src/schema/load.js'
 import { loadVocabulary } from '../../boardgame-design/src/schema/vocabulary.js'
 import { assembleGame } from '../../boardgame-design/src/assemble.js'
 import { renderReport } from '../../boardgame-design/src/report.js'
+import { detectBalanceFlags, detectSweepFlags } from '../../boardgame-design/src/sim/flags.js'
 import { CAPS, assertTextSafe } from './guard.js'
 import { prepareRun, prepareSweep, executeJob } from './simJobs.js'
 import { serveStatic, proxyHttp, proxyUpgrade } from './proxy.js'
@@ -42,7 +43,10 @@ export function createApp(opts: AppOptions = {}): http.Server {
   const getRoutes: Record<string, () => unknown> = {
     'GET /design-api/health': () => ({ ok: true }),
     'GET /design-api/samples': () => loadSamples(paths.samplesDir),
-    'GET /design-api/mechanisms': () => parseMechanismsMd(readFileSync(paths.mechanismsMdPath, 'utf-8')),
+    'GET /design-api/mechanisms': () => attachVocabulary(
+      parseMechanismsMd(readFileSync(paths.mechanismsMdPath, 'utf-8')),
+      loadVocabulary(),
+    ),
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -94,13 +98,16 @@ export function createApp(opts: AppOptions = {}): http.Server {
         const outcome = await executeJob(job, budgetMs)
         if (outcome.kind !== 'run') throw new HttpError(500, '模拟结果类型不符')
         const { md, json } = renderReport({ title: `${job.sim} 模拟报告`, config, params: job.params, result: outcome.result })
-        sendJson(res, 200, { result: outcome.result, md, json, seed: job.seed, runs: job.runs })
+        sendJson(res, 200, {
+          result: outcome.result, md, json, seed: job.seed, runs: job.runs,
+          flags: detectBalanceFlags(job.sim, outcome.result),
+        })
       } else {
         const { job, config, baseParams } = prepareSweep(body.gameText, body.configText)
         const outcome = await executeJob(job, budgetMs)
         if (outcome.kind !== 'sweep') throw new HttpError(500, '扫描结果类型不符')
         const { md, json } = renderReport({ title: '参数扫描报告', config, params: baseParams, result: { rows: outcome.rows } })
-        sendJson(res, 200, { rows: outcome.rows, md, json })
+        sendJson(res, 200, { rows: outcome.rows, md, json, flags: detectSweepFlags(job.sim, outcome.rows) })
       }
       return
     }

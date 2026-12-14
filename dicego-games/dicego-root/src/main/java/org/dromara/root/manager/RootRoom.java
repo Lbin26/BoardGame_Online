@@ -149,6 +149,22 @@ public class RootRoom extends GameRoom {
         return result;
     }
 
+    /** 开局布置：服务端校验决策者，成功后写日志并广播 */
+    public synchronized RootEngine.SetupResult setupChoice(String playerName, RootEngine.SetupChoice choice) {
+        RootEngine current = engine;
+        if (current == null || getStatus() != RoomStatus.PLAYING) return RootEngine.SetupResult.NOT_SETUP;
+        RootEngine.SetupResult result = current.setupChoice(playerName, choice);
+        if (result == RootEngine.SetupResult.SUCCESS) {
+            Integer seat = seatOf(playerName);
+            RootEngine.SetupChoice c = choice == null ? RootEngine.SetupChoice.NONE : choice;
+            String json = "{\"clearing\":\"" + ns(c.clearingId()) + "\",\"building\":\"" + ns(c.buildingType())
+                + "\",\"leader\":\"" + ns(c.leaderKey()) + "\",\"vagabond\":\"" + ns(c.vagabondKey()) + "\"}";
+            logAction("SETUP_CHOICE", seat == null ? 0 : seat, json);
+            touch();
+        }
+        return result;
+    }
+
     private static String ns(String s) {
         return s == null ? "" : s;
     }

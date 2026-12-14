@@ -3,9 +3,12 @@ import { readFileSync } from 'node:fs';
 import { resolvePaths } from './paths.js';
 import { HttpError, sendJson, readBody } from './http.js';
 import { loadSamples } from './samples.js';
-import { parseMechanismsMd } from './mechanisms.js';
+import { parseMechanismsMd, attachVocabulary } from './mechanisms.js';
 import { validateText } from '../../boardgame-design/src/schema/load.js';
+import { loadVocabulary } from '../../boardgame-design/src/schema/vocabulary.js';
+import { assembleGame } from '../../boardgame-design/src/assemble.js';
 import { renderReport } from '../../boardgame-design/src/report.js';
+import { detectBalanceFlags, detectSweepFlags } from '../../boardgame-design/src/sim/flags.js';
 import { CAPS, assertTextSafe } from './guard.js';
 import { prepareRun, prepareSweep, executeJob } from './simJobs.js';
 import { serveStatic, proxyHttp, proxyUpgrade } from './proxy.js';
@@ -31,13 +34,38 @@ export function createApp(opts = {}) {
     const getRoutes = {
         'GET /design-api/health': () => ({ ok: true }),
         'GET /design-api/samples': () => loadSamples(paths.samplesDir),
-        'GET /design-api/mechanisms': () => parseMechanismsMd(readFileSync(paths.mechanismsMdPath, 'utf-8')),
+        'GET /design-api/mechanisms': () => attachVocabulary(parseMechanismsMd(readFileSync(paths.mechanismsMdPath, 'utf-8')), loadVocabulary()),
     };
     async function handle(req, res) {
         const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
         const get = getRoutes[`${req.method} ${pathname}`];
         if (get) {
             sendJson(res, 200, get());
+            return;
+        }
+        if (req.method === 'POST' && pathname === '/design-api/remix') {
+            const body = await parseJsonBody(req);
+            if (!Array.isArray(body.keywords) || body.keywords.length === 0) {
+                throw new HttpError(400, 'keywords 须为非空字符串数组');
+            }
+            if (body.keywords.length > 20 || body.keywords.some(k => typeof k !== 'string' || k.length > 40)) {
+                throw new HttpError(400, 'keywords 最多 20 个，每个不超过 40 字');
+            }
+            if (body.key !== undefined && (typeof body.key !== 'string' || body.key.length > 40)) {
+                throw new HttpError(400, 'key 须为不超过 40 字的字符串');
+            }
+            const result = assembleGame(loadVocabulary(), body.keywords, body.key);
+            const check = validateText(result.text);
+            if (!check.ok)
+                throw new HttpError(500, '草案未通过校验: ' + check.errors.join('; '));
+            sendJson(res, 200, {
+                text: result.text,
+                matched: result.matched,
+                templateName: result.templateName,
+                templateLabel: result.templateLabel,
+                configText: result.configText,
+                warnings: result.warnings,
+            });
             return;
         }
         if (req.method === 'POST' && pathname === '/design-api/validate') {
@@ -60,7 +88,10 @@ export function createApp(opts = {}) {
                 if (outcome.kind !== 'run')
                     throw new HttpError(500, '模拟结果类型不符');
                 const { md, json } = renderReport({ title: `${job.sim} 模拟报告`, config, params: job.params, result: outcome.result });
-                sendJson(res, 200, { result: outcome.result, md, json, seed: job.seed, runs: job.runs });
+                sendJson(res, 200, {
+                    result: outcome.result, md, json, seed: job.seed, runs: job.runs,
+                    flags: detectBalanceFlags(job.sim, outcome.result),
+                });
             }
             else {
                 const { job, config, baseParams } = prepareSweep(body.gameText, body.configText);
@@ -68,7 +99,7 @@ export function createApp(opts = {}) {
                 if (outcome.kind !== 'sweep')
                     throw new HttpError(500, '扫描结果类型不符');
                 const { md, json } = renderReport({ title: '参数扫描报告', config, params: baseParams, result: { rows: outcome.rows } });
-                sendJson(res, 200, { rows: outcome.rows, md, json });
+                sendJson(res, 200, { rows: outcome.rows, md, json, flags: detectSweepFlags(job.sim, outcome.rows) });
             }
             return;
         }

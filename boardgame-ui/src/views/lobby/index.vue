@@ -336,7 +336,7 @@ function backToLobby(): void {
   router.push('/lobby')
 }
 
-/** 进入桌游设计助手工作台（独立工具，不进七分区） */
+/** 设计入口点击：设计者直达工作台，其余打开申请弹窗（审核中仅提示） */
 function goDesign(): void {
   router.push('/design')
 }
@@ -572,8 +572,8 @@ onUnmounted(() => {
 
         <section class="design-entry op rise" style="--i: 9" @click="goDesign">
           <div class="design-entry-copy">
-            <h2 class="design-entry-title">桌游设计助手</h2>
-            <p class="design-entry-lede">样本 · 机制 · 数值模拟工作台</p>
+            <h2 class="design-entry-title">桌游设计工作台</h2>
+            <p class="design-entry-lede">草稿云端保存 · 作品投稿 · 样本 · 机制 · 数值模拟</p>
           </div>
           <span class="design-entry-arrow" aria-hidden="true">➜</span>
         </section>
@@ -1104,8 +1104,9 @@ input[type='text'] {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 20px;
-  padding: 18px 22px;
+  max-width: 720px;
+  margin: 20px auto 0;
+  padding: 15px 20px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1121,6 +1122,10 @@ input[type='text'] {
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .design-entry-lede {
   margin: 0;

@@ -5,7 +5,10 @@ import { diceExact, diceMC } from './sim/dice.js';
 import { cardsExact } from './sim/cards.js';
 import { simulateEconomy, projectEconomy } from './sim/economy.js';
 import { conflictMC } from './sim/conflict.js';
-import { parseParams, DiceParamsSchema, CardsParamsSchema, EconomyRunParamsSchema, ConflictParamsSchema, } from './schema/params.js';
+import { simulateScoring } from './sim/scoring.js';
+import { simulateHand } from './sim/hand.js';
+import { detectBalanceFlags, detectSweepFlags } from './sim/flags.js';
+import { parseParams, DiceParamsSchema, CardsParamsSchema, EconomyRunParamsSchema, ConflictParamsSchema, ScoringParamsSchema, HandParamsSchema, } from './schema/params.js';
 /** 模拟分发：运行时 zod 校验参数（I1）；dice 精确+MC 双结果；economy 两层（static 投影 / 声明式策略）；cards 支持牌库投影（I5） */
 export function runSim(sim, params, seed, runs) {
     switch (sim) {
@@ -30,6 +33,30 @@ export function runSim(sim, params, seed, runs) {
             const p = parseParams('conflict', ConflictParamsSchema, params);
             return conflictMC(p, seed, runs);
         }
+        case 'scoring': {
+            // game.yaml 的 subsystems.scoring.vpSources 是数值单一事实来源；自动投影为 sources
+            const raw = params;
+            if (!Array.isArray(raw.sources) && Array.isArray(raw.vpSources)) {
+                const sources = raw.vpSources
+                    .filter(s => typeof s.value === 'number' && typeof s.probability === 'number')
+                    .map(s => ({
+                    key: String(s.key),
+                    ...(s.name !== undefined ? { name: String(s.name) } : {}),
+                    value: s.value,
+                    probability: s.probability,
+                }));
+                if (sources.length === 0) {
+                    throw new Error('scoring 参数非法: vpSources 未写明 value/probability；请提供 sources 或 overrides');
+                }
+                params = { ...raw, sources };
+            }
+            const p = parseParams('scoring', ScoringParamsSchema, params);
+            return simulateScoring(p, seed, runs);
+        }
+        case 'hand': {
+            const p = parseParams('hand', HandParamsSchema, params);
+            return simulateHand(p, seed, runs);
+        }
         default:
             throw new Error('未知模拟类型: ' + String(sim));
     }
@@ -50,7 +77,20 @@ export function renderReport(data) {
     }
     for (const [k, v] of complex)
         md += `### ${k}\n\n\`\`\`yaml\n${stringify(v)}\`\`\`\n\n`;
-    const json = JSON.stringify({ config: data.config, params: data.params, result: data.result }, null, 2);
+    const sim = String(data.config.sim ?? '');
+    const isSweep = Object.hasOwn(data.config, 'sweep');
+    const flags = isSweep
+        ? detectSweepFlags(sim, (data.result.rows ?? []))
+        : detectBalanceFlags(sim, data.result);
+    if (flags.length > 0) {
+        md += '## 平衡红旗\n\n| 级别 | 红旗 | 说明 |\n| --- | --- | --- |\n';
+        for (const f of flags) {
+            const detail = f.detail.replace(/\|/g, '\\|');
+            md += `| ${f.level === 'red' ? '高' : '中'} | ${f.title} | ${detail} |\n`;
+        }
+        md += '\n';
+    }
+    const json = JSON.stringify({ config: data.config, params: data.params, result: data.result, flags }, null, 2);
     return { md, json };
 }
 /** markdown 报告 + JSON 原始数据落盘（调 renderReport，口径单一来源） */

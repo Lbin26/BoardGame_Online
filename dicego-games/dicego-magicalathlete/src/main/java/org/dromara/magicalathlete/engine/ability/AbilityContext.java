@@ -49,7 +49,8 @@ public final class AbilityContext {
             // 回读已累积的能力分：赛前 +4 与跨回合计分必须延续，否则每次 fire 后被清零
             this.score = s.extraScore();
             this.finishRank = s.finishRank();
-            this.eliminated = false;
+            // 淘汰状态必须跨回合透传，否则每次新建上下文都会把大嘴怪淘汰的选手“复活”
+            this.eliminated = s.eliminated();
             this.effectiveKey = s.racerKey();
             this.copyFromSeat = null;
         }

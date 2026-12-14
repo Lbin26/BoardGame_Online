@@ -28,13 +28,20 @@ public class RaceSession {
     public record Entrant(int seatNo, String name, String racerKey) {
     }
 
-    /** 对外快照：finishRank=0 表示未冲线；extraScore 为能力额外分（M3） */
+    /** 对外快照：finishRank=0 表示未冲线；extraScore 为能力额外分；eliminated 为大嘴怪淘汰标记 */
     public record RacerState(int seatNo, String name, String racerKey, int position,
-                             boolean tripped, int finishRank, int bronze, int extraScore) {
+                             boolean tripped, int finishRank, int bronze, int extraScore,
+                             boolean eliminated) {
         /** 兼容 M2 老构造（无能力分） */
         public RacerState(int seatNo, String name, String racerKey, int position,
                           boolean tripped, int finishRank, int bronze) {
-            this(seatNo, name, racerKey, position, tripped, finishRank, bronze, 0);
+            this(seatNo, name, racerKey, position, tripped, finishRank, bronze, 0, false);
+        }
+
+        /** 兼容 M3 构造（有能力分，无淘汰标记） */
+        public RacerState(int seatNo, String name, String racerKey, int position,
+                          boolean tripped, int finishRank, int bronze, int extraScore) {
+            this(seatNo, name, racerKey, position, tripped, finishRank, bronze, extraScore, false);
         }
     }
 
@@ -174,7 +181,13 @@ public class RaceSession {
     }
 
     public Integer currentSeatNo() {
-        return finished() ? null : turnOrder.get(turnIndex);
+        if (finished()) return null;
+        for (int i = 0; i < turnOrder.size(); i++) {
+            int idx = (turnIndex + i) % turnOrder.size();
+            Racer r = racers.get(turnOrder.get(idx));
+            if (r != null && r.finishRank == 0 && !r.eliminated) return turnOrder.get(idx);
+        }
+        return null;
     }
 
     public boolean finished() {
@@ -200,52 +213,39 @@ public class RaceSession {
         Racer r = racers.get(seatNo);
         List<String> chain = new ArrayList<>();
         boolean[] truncated = {false};
-
-        if (r.tripped) {
-            r.tripped = false;
-            List<String> effects = new ArrayList<>();
-            effects.add("TRIP_SKIP");
-            advanceTurn();
-            return new RollOutcome(true, RollReason.TRIPPED_SKIP, seatNo, dice,
-                r.position, r.position, effects, finished(), r.finishRank, chain, false);
-        }
-
         int from = r.position;
         List<String> effects = new ArrayList<>();
 
         // ---- M3 能力结算：仅在启用能力注册表的对局中执行 ----
         int moveDistance = dice;
-        AbilityContext ctx = null;
-        if (abilities != null) {
-            ctx = new AbilityContext(0, side, racers(), turnOrder, dice);
-            ctx.setCurrentActor(seatNo);
-            ctx.setIntent(intent);
-            ctx.setTurnStartPosition(from);
-            for (int passed : passedSeatsBetween(from, RaceTrack.clamp(from + dice))) {
-                ctx.markPassed(passed);
-            }
-            // M5：先写赛前固定委托（蛋蛋/双胞胎），再按当前排名刷新模仿猫的动态委托
-            for (CopyBinding b : fixedDelegations.values()) {
-                CopyDelegation.bindFixed(ctx, b.copySeat(), b.sourceKey(), b.sourceSeat());
-            }
-            CopyDelegation.refreshMimic(ctx);
+        AbilityContext ctx = abilities == null ? null : prepareContext(seatNo, dice, intent, from);
 
-            // M5 幕后军师："首回合初预测冠军"——军师本场首次带 targetSeat 行动时锁定预测，
-            // 只记一次（不强制必须是全场第一手，否则军师非先手时无机会声明）。
-            AbilityContext.Seat actorSeat = ctx.seat(seatNo);
-            String actorKey = actorSeat == null ? r.entrant.racerKey() : ctx.effectiveKeyOf(actorSeat);
-            if (!predictionLocked && "mastermind".equals(actorKey) && intent.hasTargetSeat()) {
-                championPredictions.put(seatNo, intent.targetSeat());
-                predictionLocked = true;
+        if (r.tripped) {
+            // 绊倒只跳过下一次主要移动；DICE_RESULT / AFTER_TURN 等反应能力仍照常结算
+            r.tripped = false;
+            if (ctx != null) ctx.seat(seatNo).tripped = false;
+            effects.add("TRIP_SKIP");
+            if (ctx != null) {
+                fireAndMerge(ctx, AbilityEvent.DICE_RESULT, seatNo, effects, chain, truncated);
+                applyAbilityState(ctx);
+                syncToContext(ctx);
+                fireAndMerge(ctx, AbilityEvent.AFTER_TURN, seatNo, effects, chain, truncated);
+                applyAbilityState(ctx);
             }
+            advanceTurn();
+            return new RollOutcome(true, RollReason.TRIPPED_SKIP, seatNo, dice,
+                r.position, r.position, effects, finished(), r.finishRank, chain, truncated[0]);
+        }
 
+        if (ctx != null) {
             fireAndMerge(ctx, AbilityEvent.DICE_RESULT, seatNo, effects, chain, truncated);
             fireAndMerge(ctx, AbilityEvent.ROLL_REPLACE, seatNo, effects, chain, truncated);
             fireAndMerge(ctx, AbilityEvent.BEFORE_MAIN_MOVE, seatNo, effects, chain, truncated);
-
-            moveDistance = ctx.mainMoveDistance();
+            // 先把修正写回，再让较真怪按最终距离判过量冲线
             applyAbilityState(ctx);
             from = r.position; // 能力可能已移动棋子（如西西弗斯传送回起点）
+            fireAndMerge(ctx, AbilityEvent.AFTER_MOVE_PLANNING, seatNo, effects, chain, truncated);
+            moveDistance = ctx.mainMoveDistance();
         }
 
         // M5 跳跳蟾蜍：委托后 key 若为 leaptoad，主移动改为"只计空格"——占据格跳过不计步，
@@ -262,6 +262,11 @@ public class RaceSession {
             to = lr.landing();
             leapSkipped = lr.skippedSeats();
             effects.add("LEAP_MOVE:" + from + "->" + to + ":skip=" + leapSkipped);
+            if (!leapSkipped.isEmpty()) {
+                String reason = "leaptoad@seat" + seatNo + ":MOVE:leap->" + to + ":skip=" + leapSkipped.size();
+                effects.add("ABILITY:" + reason);
+                chain.add(reason);
+            }
         } else {
             to = RaceTrack.clamp(from + moveDistance);
             effects.add("MAIN_MOVE:" + from + "->" + to);
@@ -275,6 +280,10 @@ public class RaceSession {
             // 主移动与停格已改变 racers，必须同步回 ctx 再结算后续事件，
             // 否则 applyAbilityState 会用旧快照覆盖新位置（探针定位到的关键坑）
             syncToContext(ctx);
+            // ON_PASS 必须基于最终移动路径重算：修正基数、传送、跳格都会改变实际越过谁。
+            // 原先在能力结算前用原始骰点预判，导致香蕉/半人马在修正后的移动里不触发。
+            for (int passed : passedSeatsBetween(from, to, seatNo)) ctx.markPassed(passed);
+            for (int skipped : leapSkipped) ctx.markPassed(skipped);
             ctx.setStopSpace(r.position);
             fireAndMerge(ctx, AbilityEvent.ON_PASS, seatNo, effects, chain, truncated);
             fireAndMerge(ctx, AbilityEvent.ON_STOP, seatNo, effects, chain, truncated);
@@ -311,6 +320,27 @@ public class RaceSession {
         }
         return new RollOutcome(true, RollReason.OK, seatNo, dice, from, r.position, effects,
             raceFinished, rank, chain, truncated[0]);
+    }
+
+    /** 建立本回合能力上下文：固定委托 + 模仿猫动态委托 + 幕后军师预测锁定 */
+    private AbilityContext prepareContext(int seatNo, int dice, TurnIntent intent, int from) {
+        AbilityContext ctx = new AbilityContext(0, side, racers(), turnOrder, dice);
+        ctx.setCurrentActor(seatNo);
+        ctx.setIntent(intent);
+        ctx.setTurnStartPosition(from);
+        for (CopyBinding b : fixedDelegations.values()) {
+            CopyDelegation.bindFixed(ctx, b.copySeat(), b.sourceKey(), b.sourceSeat());
+        }
+        CopyDelegation.refreshMimic(ctx);
+
+        // M5 幕后军师：本场首次带 targetSeat 行动时锁定预测（不强制必须是全场第一手）
+        AbilityContext.Seat actorSeat = ctx.seat(seatNo);
+        String actorKey = actorSeat == null ? null : ctx.effectiveKeyOf(actorSeat);
+        if (!predictionLocked && "mastermind".equals(actorKey) && intent.hasTargetSeat()) {
+            championPredictions.put(seatNo, intent.targetSeat());
+            predictionLocked = true;
+        }
+        return ctx;
     }
 
     /** 把下一个行动者直接设为指定座位（船长抢行动） */
@@ -359,7 +389,8 @@ public class RaceSession {
             target.tripped = s.tripped;
             target.bronze = s.bronze;
             target.extraScore = s.score;
-            target.eliminated = s.eliminated;
+            // 淘汰只允许单向写入：避免旧上下文的 false 覆盖已经生效的淘汰
+            if (s.eliminated) target.eliminated = true;
             if (s.finishRank > 0 && target.finishRank == 0) {
                 target.finishRank = s.finishRank;
             }
@@ -367,13 +398,13 @@ public class RaceSession {
     }
 
     /** 计算从 from 到 to 之间（不含两端）越过/被越过的座位，用于 ON_PASS 能力 */
-    private Set<Integer> passedSeatsBetween(int from, int to) {
+    private Set<Integer> passedSeatsBetween(int from, int to, int actorSeat) {
         Set<Integer> passed = new HashSet<>();
         if (from == to) return passed;
         int step = to > from ? 1 : -1;
         for (int p = from + step; p != to; p += step) {
             for (Racer other : racers.values()) {
-                if (other.entrant.seatNo() == currentSeatNo()) continue;
+                if (other.entrant.seatNo() == actorSeat) continue;
                 if (other.position == p && other.finishRank == 0 && !other.eliminated) {
                     passed.add(other.entrant.seatNo());
                 }
@@ -434,11 +465,13 @@ public class RaceSession {
                 if (predictor == champSeat) {
                     mastermindSelfWin = true; // 自猜：冠军本就 rank1，结算时补一份银
                     effects.add("MASTERMIND_SELF_GOLD_SILVER@seat" + predictor);
+                    effects.add("ABILITY:mastermind@seat" + predictor + ":SCORE:predict-hit");
                 } else {
                     Racer p = racers.get(predictor);
                     if (p != null && p.finishRank == 0) {
                         p.finishRank = 2;
                         effects.add("MASTERMIND_SILVER@seat" + predictor);
+                        effects.add("ABILITY:mastermind@seat" + predictor + ":SCORE:predict-hit");
                     }
                 }
             }
@@ -498,15 +531,37 @@ public class RaceSession {
         for (int i = 1; i <= turnOrder.size(); i++) {
             turnIndex = (turnIndex + 1) % turnOrder.size();
             Racer next = racers.get(turnOrder.get(turnIndex));
-            if (next != null && next.finishRank == 0) return;
+            if (next != null && next.finishRank == 0 && !next.eliminated) return;
         }
+    }
+
+    /** 参赛号 lane 当前实际生效的能力 key（含蛋蛋/双胞胎固定委托与模仿猫动态委托） */
+    public String effectiveKeyOfLane(int lane) {
+        Racer self = racers.get(lane);
+        if (self == null) return null;
+        if (abilities == null) return self.entrant.racerKey();
+        AbilityContext ctx = new AbilityContext(0, side, racers(), turnOrder, 1);
+        for (CopyBinding b : fixedDelegations.values()) {
+            CopyDelegation.bindFixed(ctx, b.copySeat(), b.sourceKey(), b.sourceSeat());
+        }
+        CopyDelegation.refreshMimic(ctx);
+        AbilityContext.Seat seat = ctx.seat(lane);
+        return seat == null ? self.entrant.racerKey() : ctx.effectiveKeyOf(seat);
+    }
+
+    /** 房间层能力直接加分（如骰子商人在别人重掷时的 +1），返回可直接落播报的 reason */
+    public synchronized List<String> awardAbilityScore(int seatNo, int amount, String reason) {
+        Racer target = racers.get(seatNo);
+        if (target == null || target.eliminated || target.finishRank > 0) return List.of();
+        target.extraScore += amount;
+        return List.of(reason);
     }
 
     public List<RacerState> racers() {
         List<RacerState> list = new ArrayList<>(racers.size());
         racers.values().forEach(r -> list.add(new RacerState(
             r.entrant.seatNo(), r.entrant.name(), r.entrant.racerKey(),
-            r.position, r.tripped, r.finishRank, r.bronze, r.extraScore)));
+            r.position, r.tripped, r.finishRank, r.bronze, r.extraScore, r.eliminated)));
         return list;
     }
 

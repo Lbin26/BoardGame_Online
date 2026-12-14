@@ -25,21 +25,30 @@ describe('只读端点（真实 HTTP）', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true })
   })
-  it('GET /design-api/samples → 7 份，含原文与解析档案', async () => {
+  it('GET /design-api/samples → 11 份，含原文与解析档案', async () => {
     await start()
     const res = await fetch(`${base}/design-api/samples`)
     expect(res.status).toBe(200)
     const list = await res.json()
-    expect(list.length).toBe(7)
+    expect(list.length).toBe(11)
     const splendor = list.find((s: any) => s.key === 'splendor')
     expect(splendor.text).toContain('schemaVersion')
     expect(splendor.doc.analysis.confidence).toBe('medium')
+    // 新增样本覆盖 party/family/strategy 分区，含来源 URL
+    const hanabi = list.find((s: any) => s.key === 'hanabi')
+    expect(hanabi.doc.meta.zone).toBe('party')
+    expect(hanabi.doc.analysis.sources[0].url).toContain('http')
+    expect(list.find((s: any) => s.key === 'carcassonne').doc.meta.zone).toBe('family')
   })
-  it('GET /design-api/mechanisms → 42 条', async () => {
+  it('GET /design-api/mechanisms → 42 条，带体验词/分区', async () => {
     await start()
     const res = await fetch(`${base}/design-api/mechanisms`)
     expect(res.status).toBe(200)
-    expect((await res.json()).length).toBe(42)
+    const list = await res.json()
+    expect(list.length).toBe(42)
+    const engine = list.find((m: any) => m.key === 'engine-building')
+    expect(engine.experiences).toContain('滚雪球')
+    expect(engine.zones).toContain('strategy')
   })
   it('未知路径与方法 → 404', async () => {
     await start()

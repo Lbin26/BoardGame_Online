@@ -3,12 +3,18 @@ import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import { remixGame, type RemixResponse } from '@/api/design'
+import { saveDraft } from '@/api/designer'
+import { serializeDraftContent } from './draftContent'
 
-const emit = defineEmits<{ 'send-to-workbench': [draft: RemixResponse] }>()
+const emit = defineEmits<{
+  'send-to-workbench': [draft: RemixResponse]
+  'draft-saved': []
+}>()
 
 const keywordsText = ref('')
 const gameKey = ref('')
 const busy = ref(false)
+const saving = ref(false)
 const result = ref<RemixResponse | null>(null)
 
 function errMsg(e: unknown): string {
@@ -43,6 +49,34 @@ function sendToWorkbench() {
   if (!result.value) return
   emit('send-to-workbench', result.value)
   ElMessage.success('草案已送入模拟工作台')
+}
+
+/** 一键存云端草稿：草案正文进 gameText、同源 sim 配置进 configText 信封，免手动复制 */
+async function saveAsDraft() {
+  if (!result.value || saving.value) return
+  const d = result.value
+  const keywords = keywordsText.value.split(/[\s,，、]+/).map((s) => s.trim()).filter(Boolean)
+  const name = gameKey.value.trim() || `重组草案 · ${keywords.slice(0, 3).join(' ') || '未命名'}`
+  saving.value = true
+  try {
+    await saveDraft({
+      name,
+      gameText: d.text,
+      configText: serializeDraftContent({
+        board: [],
+        workbench: {
+          simConfig: d.configText,
+          sourceLabel: `关键词重组：${d.templateLabel} · ${d.templateName}`,
+        },
+      }),
+    })
+    emit('draft-saved')
+    ElMessage.success(`草案已存为草稿「${name}」`)
+  } catch (e) {
+    ElMessage.error((e as Error).message || '存草稿失败')
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
@@ -83,6 +117,7 @@ function sendToWorkbench() {
         <span>game.yaml 草案</span>
         <div>
           <el-button size="small" @click="copyDraft">复制</el-button>
+          <el-button size="small" type="primary" :loading="saving" @click="saveAsDraft">存草稿</el-button>
           <el-button size="small" @click="sendToWorkbench">去模拟</el-button>
         </div>
       </div>
@@ -101,8 +136,8 @@ function sendToWorkbench() {
 .warn { margin-bottom: 8px; }
 .draft-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; font-weight: 600; font-size: 14px; }
 .draft {
-  background: var(--bg-soft, #f6f7f9);
-  border: 1px solid var(--line, #e2e4e8);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 14px;
   font-size: 12px;

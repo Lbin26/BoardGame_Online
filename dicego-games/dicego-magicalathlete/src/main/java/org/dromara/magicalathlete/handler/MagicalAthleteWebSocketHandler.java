@@ -205,6 +205,8 @@ public class MagicalAthleteWebSocketHandler extends AbstractGameWebSocketHandler
         payload.put("racersPerSeat", snapshot.racersPerSeat());
         payload.put("activeRacerKeysByLane", snapshot.activeRacerKeysByLane());
         payload.put("laneToSeat", snapshot.laneToSeat());
+        // 赛前能力链（西西弗斯 +4、复制来的赛前能力）也走效果码，前端才能播报
+        payload.put("effects", snapshot.lastEffects());
         broadcast(roomId, GameMessage.of(MagicalAthleteMessageType.RACE_START, roomId, "system", payload));
         broadcastState(roomId, room);
     }

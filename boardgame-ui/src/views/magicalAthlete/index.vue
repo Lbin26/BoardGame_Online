@@ -9,10 +9,8 @@ import type {
   MagicalAthleteRacerState,
   MagicalAthleteSnapshot,
 } from '@/api/magicalAthlete'
-import DiceRoll from '@/components/DiceRoll.vue'
 import RacerCatalog from '@/components/RacerCatalog.vue'
 import { useChat, type ChatMessage } from '@/composables/useChat'
-import { useGameSfx } from '@/composables/useGameSfx'
 import { useGameWebSocket } from '@/composables/useGameWebSocket'
 import { useRoomEntry } from '@/composables/useRoomEntry'
 import { racerHue, racerInfo, racerName, typeLabel } from '@/constants/racers'
@@ -21,12 +19,6 @@ import { goBackOrLobby } from '@/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
-// 掷骰音效（合成音，无音频文件）；静音状态跨局记忆，与其它游戏共用一个 key
-const {
-  muted: sfxMuted,
-  toggle: toggleSfx,
-  unlock: unlockSfx,
-} = useGameSfx()
 
 const room = ref<MagicalAthleteRoomInfo | null>(null)
 const snapshot = ref<MagicalAthleteSnapshot | null>(null)
@@ -57,8 +49,6 @@ const lastDiceMsg = ref<{
   effects: string[]
 } | null>(null)
 const DICE_TOAST_HOLD_MS = 3200
-/** 每次收到 DICE_RESULT 自增，驱动骰子重播翻滚动画（点数相同也能重播） */
-const diceTrigger = ref(0)
 
 /** 单场结算播报 */
 const lastRaceResult = ref<{
@@ -142,6 +132,12 @@ function handleMessage(msg: { type?: string; playerName?: string; payload?: Reco
       lastDiceMsg.value = null
       ElMessage.success(`第 ${raceNo} 场开始，出场选手已公开`)
       appendLog('system', `第 ${raceNo} 场开始，出场选手已公开`)
+      {
+        const preSkills = ((payload.effects as string[]) ?? [])
+          .filter((e) => e.startsWith('ABILITY:') && !e.startsWith('ABILITY:CHAIN_LIMIT:'))
+          .map((e) => abilityEffectText(e.slice('ABILITY:'.length)))
+        if (preSkills.length) appendLog('system', `赛前技能：${preSkills.join('、')}`)
+      }
       break
     }
     case 'DICE_RESULT': {
@@ -152,9 +148,6 @@ function handleMessage(msg: { type?: string; playerName?: string; payload?: Reco
         auto: !!payload.auto,
         effects: (payload.effects as string[]) ?? [],
       }
-      // 触发 3D 翻滚动画：服务端只给最终点数，翻滚帧由 DiceRoll 在本地生成
-      diceTrigger.value++
-      unlockSfx()
       autoDismiss(() => {
         const cur = lastDiceMsg.value
         if (cur && cur.seatNo === payload.seatNo && cur.value === payload.value) lastDiceMsg.value = null
@@ -430,30 +423,84 @@ function optionalDetail(opt: string): string {
 }
 
 /**
- * 把引擎的 ABILITY 效果码（如 banana@seat2:trip@seat1）翻成中文播报。
- * 效果码来自后端 Effect.reason()，格式固定为 <racerKey>@seat<N>:<detail>；
- * 未在 RACERS 中的 key 原样显示，避免后端新增选手时前端白屏。
+ * 把引擎的 ABILITY 效果码翻成中文播报。
+ * 格式：<racerKey>@seat<N>:<EffectType>:<detail>。EffectType 是效果通道（分数/格数/绊倒…），
+ * 没有它就无法区分「+1 分」和「主移动 +1 格」——这是旧版文案串味的根因。
  */
 function abilityEffectText(reason: string): string {
   const at = reason.indexOf('@')
   const key = at >= 0 ? reason.slice(0, at) : reason
-  const detail = at >= 0 ? (reason.slice(reason.indexOf(':', at) + 1) || '') : ''
+  const rest = at >= 0 ? reason.slice(at + 1) : ''
+  const seatEnd = rest.indexOf(':')
+  const seatNo = Number(seatEnd >= 0 ? rest.slice(0, seatEnd).replace(/^seat/, '') : 0)
+  const body = seatEnd >= 0 ? rest.slice(seatEnd + 1) : ''
+  const typeEnd = body.indexOf(':')
+  const type = typeEnd >= 0 ? body.slice(0, typeEnd) : ''
+  const detail = typeEnd >= 0 ? body.slice(typeEnd + 1) : body
+
   const name = racerInfo(key).name || key
-  const colon = detail.indexOf(':')
-  const head = colon >= 0 ? detail.slice(0, colon) : detail
+  const targetSeat = () => {
+    const m = /seat(\d+)/.exec(detail)
+    if (!m) return `${seatNo} 号位`
+    const r = (snapshot.value?.racers ?? []).find((x) => x.seatNo === Number(m[1]))
+    return r?.name || `${m[1]} 号位`
+  }
   let effect = ''
-  if (head.startsWith('trip@')) effect = '绊倒目标'
-  else if (head.startsWith('warp@')) effect = '传送目标'
-  else if (head.startsWith('warp->')) effect = `传送至 ${detail.slice(6)} 格`
-  else if (head.startsWith('swap@')) effect = '交换位置'
-  else if (head === 'cancel-main' || head === 'follow-cancel') effect = '取消主要移动'
-  else if (head.startsWith('follow@')) effect = '跟随目标'
-  else if (head.startsWith('cancel@')) effect = '取消目标移动'
-  else if (head.startsWith('base=')) effect = `主骰改为 ${(detail.split('->')[1] ?? '').split('@')[0]}`
-  else if (head === 'solo-lead-skip') effect = '独自领先·跳过移动'
-  else if (/^[+-]\d+$/.test(head)) effect = head.startsWith('+') ? `前进 ${head.slice(1)} 格` : `后退 ${head.slice(1)} 格`
-  else if (/^pre\+\d+$/.test(head)) effect = `赛前 +${head.slice(4)} 分`
-  else if (/^\+\d+@/.test(head)) effect = `+${head.slice(1).split('@')[0]} 分`
+  switch (type) {
+    case 'SCORE':
+      if (detail.startsWith('pre+')) effect = `赛前 +${detail.slice(4)} 分`
+      else if (detail.startsWith('+1@reroll')) effect = '别人重掷，自己 +1 分'
+      else if (detail === 'reroll') effect = '额外重掷'
+      else if (detail === 'predict-hit') effect = '预测命中'
+      else if (/^[+-]\d+$/.test(detail)) effect = detail.startsWith('-') ? `扣 ${detail.slice(1)} 分` : `获得 ${detail.slice(1)} 分`
+      else if (/^\+\d+@/.test(detail)) effect = `获得 ${detail.slice(1).split('@')[0]} 分`
+      break
+    case 'MODIFY_MOVE':
+      if (detail.startsWith('+1@seat')) effect = `让 ${targetSeat()} 主移动 +1 格`
+      else if (detail === 'self+1') effect = '自己主移动 +1 格'
+      else if (/^[+-]\d+$/.test(detail)) effect = `主移动 ${detail} 格`
+      break
+    case 'MOVE':
+      if (detail.startsWith('cheer@seat')) effect = `让 ${targetSeat()} 前进 2 格`
+      else if (detail.startsWith('push@seat')) effect = `把 ${targetSeat()} 挤到后一格`
+      else if (detail.startsWith('pull@seat')) effect = `让 ${targetSeat()} 向自己移动 1 格`
+      else if (detail.startsWith('leap->')) effect = `跳过占据格到第 ${detail.slice(6).split(':')[0]} 格`
+      else if (/^[+-]\d+$/.test(detail)) effect = Number(detail) > 0 ? `前进 ${detail} 格` : `后退 ${detail.slice(1)} 格`
+      break
+    case 'MOVE_TO':
+      if (detail === 'warp0') effect = '传送回起点'
+      else if (detail.startsWith('warp@seat')) effect = `把 ${targetSeat()} 传送到第 ${detail.split('->')[1]} 格`
+      else if (detail.startsWith('warp->')) effect = `传送至第 ${detail.slice(6)} 格`
+      else if (detail.startsWith('follow@seat')) effect = `跟随 ${targetSeat()} 到第 ${detail.split('->')[1]} 格`
+      break
+    case 'TRIP':
+      if (detail.startsWith('trip@seat')) effect = `绊倒 ${targetSeat()}`
+      else if (detail === 'self-trip') effect = '自己绊倒'
+      break
+    case 'ELIMINATE':
+      if (detail.startsWith('eat@seat')) effect = `淘汰 ${targetSeat()}`
+      break
+    case 'REPLACE_BASE':
+      if (detail.startsWith('base=')) effect = `主骰 ${detail.slice(5).split('->')[0]} 改按 ${detail.split('->')[1]} 格移动`
+      else if (detail.startsWith('double=')) effect = `主骰翻倍为 ${detail.split('->')[1]}`
+      break
+    case 'CANCEL_MOVE':
+      if (detail.startsWith('cancel-overshoot@seat')) effect = `${targetSeat()} 冲线过量，移动取消`
+      else if (detail.startsWith('cancel@seat')) effect = `取消 ${targetSeat()} 的移动`
+      else if (detail === 'solo-lead-skip') effect = '独自领先，跳过移动'
+      else if (detail === 'skip-main') effect = '代替本次移动'
+      else if (detail === 'cancel-main' || detail === 'follow-cancel') effect = '取消主要移动'
+      break
+    case 'SWAP_POSITION':
+      if (detail.startsWith('swap@seat')) effect = `与 ${targetSeat()} 交换位置`
+      break
+    case 'EXTRA_TURN':
+      if (detail.startsWith('guess=')) effect = `猜中 ${detail.slice(6)} 点，获得额外回合`
+      break
+    case 'STEAL_TURN':
+      effect = '抢到下一回合行动权'
+      break
+  }
   return effect ? `${name} · ${effect}` : `${name} · ${racerInfo(key).abilitySummary || '能力发动'}`
 }
 
@@ -680,8 +727,6 @@ async function dissolveRoom(): Promise<void> {
 
 let ticker: number | null = null
 onMounted(() => {
-  // 首次任意点击解除浏览器自动播放限制，否则对手掷骰的音效会被静默丢弃
-  window.addEventListener('pointerdown', unlockSfx, { once: true })
   ticker = window.setInterval(() => {
     clock.value = Date.now()
   }, 250)
@@ -711,9 +756,6 @@ function cardStyle(key: string): Record<string, string> {
         <span class="round-info">第 {{ snapshot?.raceNo || '—' }} 场</span>
         <span class="round-info">{{ statusText }}</span>
         <el-button size="small" plain @click="router.push('/rules/magicalAthlete')">📖 规则</el-button>
-        <el-button size="small" plain @click="toggleSfx">
-          {{ sfxMuted ? '🔇 音效' : '🔊 音效' }}
-        </el-button>
       </div>
       <div class="bar-right">
         <el-button size="small" plain @click="goBackOrLobby(router)">⬅ 返回</el-button>
@@ -1118,7 +1160,7 @@ function cardStyle(key: string): Record<string, string> {
       <div v-if="lastDiceMsg" class="pick-toast dice-toast" :class="{ auto: lastDiceMsg.auto }">
         <strong>{{ nameOfSeat(lastDiceMsg.seatNo) }}</strong>
         {{ lastDiceMsg.auto ? '超时代掷' : '掷出' }}
-        <DiceRoll :value="lastDiceMsg.value" :trigger="diceTrigger" :size="56" />
+        <b class="dice-static" aria-label="骰子点数">{{ lastDiceMsg.value }}</b>
         <span v-if="lastDiceMsg.tripSkipped" class="trip-tag">绊倒 · 跳过主要移动</span>
         <span v-if="triggeredAbilities.length" class="effect-tag" :title="triggeredAbilities.join('；')">
           ⚡ 触发技能：{{ triggeredAbilities.join('、') }}
@@ -1851,6 +1893,18 @@ button.primary {
 
 /* ---- M2：播报 ---- */
 .dice-toast { border-color: var(--color-primary); }
+.dice-static {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font: 700 30px/1 ui-monospace, monospace;
+  color: var(--color-primary);
+}
 .trip-tag {
   font-size: 12px;
   color: #e08c81;

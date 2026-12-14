@@ -6,7 +6,7 @@
 --
 -- 前端 catalog.ts 另有 UNDER_CONSTRUCTION_KEYS 强制覆盖，
 -- 即使本脚本未执行，大厅也不会显示 root 为可玩。
--- 完工后把 playable 改回 '1'、移除前端开关、RootController.UNDER_CONSTRUCTION 改 false 即可恢复。
+-- 已于 2026-12-06 解锁：不要再执行本脚本；恢复上线请执行 2026-12-06-root-unlock.sql。
 -- ------------------------------------------------------------
 
 UPDATE `game_definition`

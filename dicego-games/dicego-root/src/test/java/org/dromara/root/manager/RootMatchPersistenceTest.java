@@ -1,6 +1,7 @@
 package org.dromara.root.manager;
 
 import org.dromara.root.engine.RootEngine;
+import org.dromara.root.engine.RootTestSetup;
 import org.dromara.root.service.RootActionLogBO;
 import org.dromara.root.service.RootMatchRecorder;
 import org.dromara.root.service.RootPlayerRef;
@@ -83,24 +84,26 @@ class RootMatchPersistenceTest {
 
         assertEquals(RootRoom.StartResult.SUCCESS, room.startGame("p1"));
         RootEngine engine = room.getEngine();
+        RootTestSetup.complete(engine, room.seatMap());
         // 入座 1、3 号位：引擎里必须仍是座位 1（猫）、3（联盟），而非被压成 1、2
-        var players = engine.snapshot(n -> true, n -> false).players();
+        var players = room.snapshot("p1").players();
         assertEquals(2, players.size());
         assertEquals(1, players.get(0).seatNo());
         assertEquals("MARQUISE", players.get(0).factionCode());
         assertEquals(3, players.get(1).seatNo());
         assertEquals("ALLIANCE", players.get(1).factionCode());
         assertEquals(1, engine.currentSeatNo());
-        assertEquals(RootEngine.ActionResult.NOT_YOUR_TURN, engine.act("p3", org.dromara.root.enums.RootAction.GATHER, null));
-        assertEquals(RootEngine.ConfirmResult.SUCCESS, engine.confirmStep("p1"));
-        assertEquals(RootEngine.ConfirmResult.SUCCESS, engine.confirmStep("p3"));
+        assertEquals(RootEngine.ActionResult.NOT_YOUR_TURN, engine.act("p3", org.dromara.root.enums.RootAction.GATHER,
+            RootEngine.ActionParams.NONE));
+        // 黎明自动推进无需确认；结束回合后仅确认夜晚一次即切到下一位
         assertTrue(engine.endTurn("p1"));
         assertEquals(RootEngine.ConfirmResult.SUCCESS, engine.confirmStep("p1"));
         assertEquals(RootEngine.ConfirmResult.SUCCESS, engine.confirmStep("p3"));
-        assertEquals(RootEngine.ConfirmResult.SUCCESS, engine.confirmStep("p1"));
-        assertEquals(RootEngine.ConfirmResult.SUCCESS, engine.confirmStep("p3"));
         assertEquals(3, engine.currentSeatNo());
-        assertEquals(RootEngine.ActionResult.SUCCESS, engine.act("p3", org.dromara.root.enums.RootAction.GATHER, null));
+        assertEquals(RootEngine.ActionResult.SUCCESS, engine.act("p3", org.dromara.root.enums.RootAction.PLACE,
+            new RootEngine.ActionParams(null, "c1", null, null, 0)));
+        assertEquals(RootEngine.ActionResult.SUCCESS, engine.act("p3", org.dromara.root.enums.RootAction.GATHER,
+            RootEngine.ActionParams.NONE));
     }
 
     @Test
