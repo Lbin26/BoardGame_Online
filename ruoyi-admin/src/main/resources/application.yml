@@ -155,6 +155,12 @@ security:
     # UNO WebSocket（REST 仍走 Bearer token）
     - /ws/uno
     - /ws/uno/**
+    # 爆炸猫 WebSocket（REST 仍走 Bearer token）
+    - /ws/ek
+    - /ws/ek/**
+    # 大富翁 WebSocket（REST 仍走 Bearer token）
+    - /ws/mp
+    - /ws/mp/**
     # 平台在线人数（只读统计，允许未登录查看）
     - /api/online
     # 游戏定义目录（大厅 NEW 图标所需，只读，允许未登录查看）

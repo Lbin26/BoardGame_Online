@@ -222,7 +222,7 @@ describe('王权投铸对局页', () => {
     mocks.onMessage!({ type: 'PLAYER_JOINED', playerName: 'bob', payload: { snapshot: waitingSnapshot() } })
     await flushPromises()
 
-    const start = wrapper.find('.waiting-actions .primary')
+    const start = wrapper.find('.waiting-ops .primary')
     expect(start.exists()).toBe(true)
     expect(start.attributes('disabled')).toBeDefined()
 
@@ -230,9 +230,9 @@ describe('王权投铸对局页', () => {
     expect(mocks.send).toHaveBeenCalledWith({ type: 'SELECT_HERO', payload: { heroId: 'fire-mage' } })
     await flushPromises()
     expect(wrapper.findAll('.hero-card')[0].classes()).toContain('picked')
-    expect(wrapper.find('.waiting-actions .primary').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('.waiting-ops .primary').attributes('disabled')).toBeUndefined()
 
-    await wrapper.find('.waiting-actions .primary').trigger('click')
+    await wrapper.find('.waiting-ops .primary').trigger('click')
     expect(mocks.send).toHaveBeenCalledWith({ type: 'START_GAME', payload: {} })
   })
 

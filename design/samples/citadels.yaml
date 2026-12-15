@@ -1,0 +1,55 @@
+schemaVersion: 1
+meta:
+  key: citadels
+  name: 富饶之城
+  players: { min: 2, max: 8 }
+  durationMin: 60
+  targetWeight: 3
+  zone: strategy
+mechanisms:
+  - drafting
+  - hidden-roles
+  - variable-player-powers
+  - economic-management
+components: {}
+turnStructure:
+  phases:
+    - key: draft
+      name: 秘密选角
+      summary: 每轮主持者翻开/传递角色卡，玩家轮流秘密挑选一名角色（多一张遮挡弃掉），所选角色决定本轮行动顺序与专属能力。
+    - key: act
+      name: 按序行动
+      summary: 从刺客到建筑师依角色顺序行动：多数角色可二选一"抽两张卡"或"取 2 金币"；商人收税、建筑师抽卡、领主免费占地等特殊能力按角色结算。
+    - key: build
+      name: 建造区域
+      summary: 支付金币从手牌建造一张区域卡（每种区域全城唯一），部分角色可一回合建多座或免费建造。
+    - key: score
+      name: 计分
+      summary: 有人建成规定数量区域（通常 7 或 8 座）触发布局结算，按区域造价 + 各颜色区域成套奖励 + 特殊卡效果计分，总分最高者胜。
+subsystems:
+  scoring:
+    endTrigger: 任一玩家建成 7/8 座区域→结算触发，再打完最后一轮→总分最高者胜。
+    vpSources:
+      - key: district
+        name: 区域造价分
+        description: 每座区域按建造费用计入得分。
+      - key: colorSet
+        name: 成套颜色奖励
+        description: 集齐各颜色至少一座区域得高额奖励（终局）。
+      - key: special
+        name: 特殊卡效果
+        description: 部分区域卡提供额外计分或能力。
+analysis:
+  whyFun: 把"轮抽角色"与"暗选身份"做成核心引擎的经典策略游戏。每轮秘密选角既决定你能做什么，也泄露你想做什么——选了 architect 就想爆建、选了 assassin 就想Kill关键角色，读心与反读心贯穿全程。角色能力差异大、顺序即资源，"这一轮该抢哪个角色"是每轮最纠结也最有趣的决定。
+  remixable:
+    - 暗选角色 + 顺序绑定——用 drafting 选角色同时决定行动先后与能力，把"选什么"和"何时动"合二为一。
+    - 二选一基础行动——多数角色在"抽卡"与"拿钱"间选择，用极简双选项承载资源与手牌两条线。
+    - 区域唯一性——每种建筑全城只能建一座，制造抢占与卡位（谁先建谁占坑）。
+    - 成套颜色终局奖励——用各色至少一座的奖励引导玩家在建造时做广度规划而非堆单一色。
+  pitfalls: 角色数量与玩家数需按规则调整（少人局移除特定角色），否则节奏失衡；选角读心对新手不友好，容易被老手预判；建造卡位与刺杀针对会让落后方体验受挫。本档案取经典版（含刺客/盗贼/魔术师/国王/主教/商人/建筑师/领主）口径，扩展角色与港口/小巷扩展未纳入。
+  sources:
+    - title: BoardGameGeek - Citadels（角色轮抽/暗选/区域建造计分）
+      url: https://boardgamegeek.com/boardgame/185/citadels
+    - title: Asmodee - Citadels 官方规则（角色能力、行动顺序、区域计分）
+      url: https://www.asmodee.com/games/citadels
+  confidence: high

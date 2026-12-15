@@ -1,0 +1,62 @@
+schemaVersion: 1
+meta:
+  key: monopoly
+  name: 大富翁
+  players: { min: 2, max: 8 }
+  durationMin: 90
+  targetWeight: 2
+  zone: family
+mechanisms:
+  - dice-driven
+  - economic-management
+  - trading-negotiation
+  - auction
+components: {}
+turnStructure:
+  phases:
+    - key: roll
+      name: 掷骰移动
+      summary: 掷两颗骰子，按点数沿棋盘顺时针移动棋子；连续两次相同点数（或特定规则三次）可直接前往监狱。
+    - key: resolve
+      name: 格子结算
+      summary: 落在地产格——无主则可购买，有主则付租金；落在机会/命运格抽卡执行；落在监狱、税格、免费停车等按规则处理。
+    - key: build
+      name: 建设与交易
+      summary: 集齐同色街区后可建房屋/酒店提升租金；玩家之间可协商买卖地产、交换条件。
+    - key: bankrupt
+      name: 破产判定
+      summary: 无法支付租金或税费时需变现资产（抵押地产、卖房），仍不足则破产出局，资产转给债主。
+subsystems:
+  economy:
+    resources: [cash, property, house]
+    initial: { cash: 1500, property: 0, house: 0 }
+    actions:
+      - key: buy
+        name: 购买地产
+        cost: { cash: 200 }
+        gain: { property: 1 }
+      - key: build
+        name: 建房
+        cost: { cash: 100 }
+        gain: { house: 1 }
+    stallK: 3
+  scoring:
+    endTrigger: 只剩一名玩家未破产→其获胜；或达到约定回合数→总资产最高者胜。
+    vpSources:
+      - key: assets
+        name: 总资产
+        description: 现金 + 地产价值 + 建筑投入，破产者出局。
+analysis:
+  whyFun: 华语圈最家喻户晓的的经典地产棋盘游戏，把"掷骰运气"与"低买高卖、垄断收租"的经济博弈揉在一起。买地、建房、谈交易的每一环都充满讨价还价，破产机制让局势一波三折。它承载了几代人的家庭记忆，规则易懂、道具直观，是聚会与亲子场景的长青款。
+  remixable:
+    - 垄断加成——集齐同色街区才能建房收租，用"成套"解锁增值，可借鉴到 set-collection 与经济升级的绑定。
+    - 租金曲线——建房后租金跃升，把"投资—回报"做成可见的地产升级树，可借鉴到 economic-management 的收益设计。
+    - 玩家交易——允许私下买卖与条件交换，把谈判引入回合外互动，可借鉴到 trading-negotiation。
+    - 破产变现——付不起时必须抵押/卖房，制造"断臂求生"的紧张决策链。
+  pitfalls: 单局时长偏长（90 分钟甚至更久），早期运气（骰子落点）影响大，破产玩家需长时间旁观；交易规则若不设边界容易演变成一边倒的碾压。本档案取经典标准版（起始现金 1500、四色街区、机会命运卡）口径，各主题版、快速版与手机/电子改编未纳入。
+  sources:
+    - title: BoardGameGeek - Monopoly（地产购买/垄断建房/租金破产）
+      url: https://boardgamegeek.com/boardgame/11/monopoly
+    - title: Hasbro - Monopoly 官方规则（起始资金、地产与建设、破产处理）
+      url: https://www.hasbro.com/en-us/brands/monopoly
+  confidence: high

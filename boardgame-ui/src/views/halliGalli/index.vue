@@ -399,8 +399,12 @@ async function dissolveRoom(): Promise<void> {
     </div>
 
     <main class="hg-body">
-      <!-- 等待开局：与宝石商人同构的座位卡 + 居中操作区 -->
+      <!-- 等待开局：与 UNO 同构的座位卡 + 居中操作区 -->
       <section v-if="status === 'WAITING'" class="waiting">
+        <div class="waiting-head">
+          <h2>德国心脏病 · 等待开局</h2>
+          <p class="hint">2-5 人 · 看到相同水果就抢铃 · 抢错罚牌</p>
+        </div>
         <div class="seat-grid">
           <button
             v-for="no in maxPlayers"
@@ -412,12 +416,16 @@ async function dissolveRoom(): Promise<void> {
               mine: mySeat === no,
               free: !room?.seats.find((s) => s.seatNo === no)?.name,
             }"
-            @click="seatAt(no)"
+            @click="room?.seats.find((s) => s.seatNo === no)?.name === myName ? leaveSeat() : seatAt(no)"
           >
             <div class="seat-no">{{ no }} 号位</div>
             <template v-if="room?.seats.find((s) => s.seatNo === no)?.name">
               <div class="seat-player">
                 {{ room?.seats.find((s) => s.seatNo === no)?.name }}
+                <span
+                  v-if="room?.seats.find((s) => s.seatNo === no)?.name === room?.hostName"
+                  class="host-badge"
+                >房主</span>
                 <span
                   v-if="room?.seats.find((s) => s.seatNo === no)?.afk"
                   class="afk-tag"
@@ -429,6 +437,7 @@ async function dissolveRoom(): Promise<void> {
               >
                 {{ room?.seats.find((s) => s.seatNo === no)?.online ? '在线' : '离线' }}
               </div>
+              <div v-if="mySeat === no" class="seat-tip">点击起身</div>
             </template>
             <template v-else>
               <div class="seat-player">空位</div>
@@ -438,19 +447,10 @@ async function dissolveRoom(): Promise<void> {
         </div>
 
         <div class="waiting-ops">
-          <el-button v-if="mySeat" size="small" @click="leaveSeat">🚶 起身</el-button>
-          <el-button
-            v-if="isHost"
-            type="primary"
-            :disabled="seatedCount < 2"
-            @click="startGame"
-          >
-            🎮 开局（{{ seatedCount }}/{{ maxPlayers }} 已入座）
-          </el-button>
-          <span v-else-if="!mySeat" class="spectate-hint">
-            👀 观战中 · 点击空位入座{{ room?.hostName ? `（房主：${room.hostName}）` : '' }}
-          </span>
-          <span v-else class="spectate-hint">等待房主 {{ room?.hostName }} 开局…</span>
+          <button v-if="isHost" class="primary" type="button" :disabled="seatedCount < 2" @click="startGame">
+            开始对局（至少 2 人）
+          </button>
+          <p v-else class="hint">等待房主 {{ room?.hostName }} 开局</p>
         </div>
       </section>
 
@@ -673,14 +673,16 @@ button.primary {
   position: relative;
 }
 
-/* 德国心脏病的座位卡是 <button>，需要重置浏览器默认外观 */
+/* 等待区座位卡补充：与 UNO 完全同构（用主题变量，自动跟随各游戏配色） */
+.waiting-head { text-align: center; h2 { font-family: var(--font-display); font-weight: 400; margin: 0 0 6px; } }
 .seat-card {
-  background: var(--surface-1, transparent);
-  color: var(--ink);
-  font: inherit;
+  width: 100%; background: var(--surface-1); color: var(--ink); font: inherit;
+  &.mine { cursor: pointer; }
+  .host-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary); border: 1px solid var(--color-primary); vertical-align: middle; }
+  .seat-tip { margin-top: 6px; font-size: 11px; color: var(--muted); }
 }
 
-/* 等待中样式见顶部 @include room.room-waiting */
+/* 等待中基础样式见顶部 @include room.room-waiting */
 
 /* 环形牌桌：玩家面板按人数围成一圈，自己恒在正下方，正中心是铃 */
 .arena {

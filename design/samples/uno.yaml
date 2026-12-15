@@ -1,0 +1,48 @@
+schemaVersion: 1
+meta:
+  key: uno
+  name: UNO
+  players: { min: 2, max: 10 }
+  durationMin: 15
+  targetWeight: 1
+  zone: party
+mechanisms:
+  - hand-management
+  - card-driven
+  - reaction
+components: {}
+turnStructure:
+  phases:
+    - key: play
+      name: 出牌
+      summary: 轮到玩家时须打出与弃牌堆顶同颜色或同数字的牌；无牌可出则从牌堆抽一张，若抽到的牌可出则立即打出。
+    - key: action
+      name: 功能牌结算
+      summary: 打出跳过（下家停一轮）、反转（改变出牌方向，双人局等同跳过）、+2（下家抽两张并停一轮）、万能牌（指定颜色）、万能+4（指定颜色且下家抽四张，可质疑）后立即生效。
+    - key: call
+      name: 喊 UNO
+      summary: 打出倒数第二张牌时须喊出"UNO"，忘记被发现则罚抽两张；下一位玩家可举报。
+    - key: score
+      name: 结算
+      summary: 最先出完手牌者获胜，其余玩家按剩余手牌点数计罚分（数字牌面值、功能牌 20 分、万能牌 50 分）；累积到目标分（通常 500）时总分最低者胜。
+subsystems:
+  scoring:
+    endTrigger: 有人出完手牌→本轮结束计罚分；任一玩家累计分达到 500→总分最低者获胜。
+    vpSources:
+      - key: remaining
+        name: 剩余手牌罚分
+        description: 数字牌按面值、跳过/反转/+2 记 20 分、万能与+4 记 50 分。
+analysis:
+  whyFun: 规则几乎零门槛、节奏极快的国民聚会牌，靠颜色与数字匹配驱动，人人都能立刻上手。功能牌（反转、+2、+4）制造突然的局势逆转与针对乐趣，"喊 UNO"的紧张瞬间和质疑+4 的博弈是反复出现的笑点。手牌越少越紧张，收尾阶段的心理压力是核心爽点。
+  remixable:
+    - 颜色/数字双维匹配——用"同色或同点"的宽松出牌条件降低门槛，可借鉴到轻量牌类的可出牌判定。
+    - 功能牌即时打断——跳过/反转/加牌在打出瞬间改写回合顺序或手牌数，可借鉴到 card-driven 的即时效果设计。
+    - 状态声明（喊 UNO）——把"符合某状态时必须公开声明，否则受罚"做成强制仪式，可借鉴到公开信息核验机制。
+    - 罚分而非竞速——用剩余手牌罚分、累计制决定胜负，可借鉴到多轮累积计分框架。
+  pitfalls: 运气成分高（抽牌运气直接影响能否跟上颜色），策略深度有限，硬核玩家容易觉得单调；+4 质疑规则在不同版本判罚不一，容易引发争执；10 人局节奏拖沓。本档案取标准 108 张牌（四色各 25 + 万能/+4 各 8）与 500 分目标口径，各种主题版本与特殊规则未纳入。
+  sources:
+    - title: BoardGameGeek - UNO（颜色数字匹配/功能牌/罚分计分）
+      url: https://boardgamegeek.com/boardgame/2223/uno
+    - title: Mattel - UNO 官方规则（功能牌效果、喊 UNO、计分方式）
+      url: https://www.mattel.com/en-us/shop/products/uno-card-game
+  confidence: high

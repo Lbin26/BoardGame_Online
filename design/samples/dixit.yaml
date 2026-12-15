@@ -1,0 +1,54 @@
+schemaVersion: 1
+meta:
+  key: dixit
+  name: 只言片语
+  players: { min: 3, max: 6 }
+  durationMin: 30
+  targetWeight: 1
+  zone: party
+mechanisms:
+  - voting
+  - bluffing
+  - word-guessing
+components: {}
+turnStructure:
+  phases:
+    - key: clue
+      name: 出题给提示
+      summary: 本轮出题者从手牌选一张图，给出一个词或短句作为提示（不能直白描述画面），其余玩家各选一张自己的图呼应这个提示。
+    - key: submit
+      name: 匿名提交
+      summary: 非出题者把选中的图背面朝上交给出题者，出题者洗匀后连同自己的图一起正面展示，编号为"线索墙"。
+    - key: vote
+      name: 投票猜图
+      summary: 非出题者投票猜哪张是出题者的原图（不能投自己）；出题者不投。全部投完后同时揭晓。
+    - key: score
+      name: 计分
+      summary: 猜中者得 3 分；出题者若无人猜中得 3 分，若全猜中出题者得 0 分；每张图每获得一票额外给该图主人 1 分（出题者的图不计这 1 分）。每人补牌至手牌数，轮到下一出题者。
+subsystems:
+  scoring:
+    endTrigger: 每人都做过一轮出题者（或牌堆/计分标记耗尽）→总分最高者胜。
+    vpSources:
+      - key: guess
+        name: 猜中得分
+        description: 猜中出题者原图得 3 分。
+      - key: decoy
+        name: 诱饵得分
+        description: 自己的图每骗到一票得 1 分。
+      - key: noGuess
+        name: hidden 得分
+        description: 出题者的图无人猜中，出题者与最接近者各得 3 分（常见版本）。
+analysis:
+  whyFun: 靠"一张图 + 一个词"激发联想的聚会游戏，比拼的不是逻辑而是脑洞与揣摩他人。出题者要选一个既不明显又可被猜中的提示，玩家要挑一张既能骗票又贴合提示的图——唯一的胜利路径是"像别人想的那样理解这个词"。画面本身的暧昧性让每次解读都不同，笑点与惊喜密集。
+  remixable:
+    - 主观提示 + 匿名图墙——把"线索"抽象化，让参与者在同一提示下提交各自作品再混合编号，可借鉴到 voting 与 bluffing 的结合范式。
+    - 双重得分（猜中 / 骗票）——同时奖励"看穿别人"和"骗过别人"，让出题与跟牌两条线都有收益。
+    - 出题者隐藏收益——"无人猜中反而得分"制造刻意选冷门提示的反向策略，避免提示过于直白。
+    - 图片作为通用素材——用模糊插画替代文字谜面，降低语言表达门槛，适合跨语言场景。
+  pitfalls: 重度依赖图片素材与玩家联想同步率，品味或脑洞差异过大时冷场；计分规则（尤其出题者的隐藏得分）各版本不一，需开局统一；人数少于 4 人时投票信息量不足。本档案取经典版（每人 6 张手牌、猜中 3 分/诱饵 1 分）口径，Journey 等扩展未纳入。
+  sources:
+    - title: BoardGameGeek - Dixit（图片联想/投票猜图/诱饵计分）
+      url: https://boardgamegeek.com/boardgame/39856/dixit
+    - title: Asmodee - Dixit 官方规则（出题提示、投票、计分细则）
+      url: https://www.asmodee.com/games/dixit
+  confidence: high

@@ -99,12 +99,17 @@ function docOf(s: SampleEntry): SampleDocLike {
     <div v-else class="sample-grid">
       <div v-for="s in filtered" :key="s.key" class="sample-card op rise" @click="toggle(s.key)">
         <div class="sample-head">
-          <span class="sample-name">{{ docOf(s).meta?.name ?? s.key }}</span>
-          <span class="sample-zone">{{ zoneLabel(docOf(s).meta?.zone ?? '') }}</span>
-          <span class="sample-confidence">置信度 {{ docOf(s).analysis?.confidence }}</span>
+          <span class="sample-name" :title="docOf(s).meta?.name ?? s.key">{{ docOf(s).meta?.name ?? s.key }}</span>
+          <div class="sample-meta">
+            <span class="sample-zone">{{ zoneLabel(docOf(s).meta?.zone ?? '') }}</span>
+            <span class="sample-confidence">置信度 {{ docOf(s).analysis?.confidence }}</span>
+          </div>
         </div>
-        <div class="sample-tags">
-          <span v-for="m in docOf(s).mechanisms ?? []" :key="m" class="tag" :class="{ active: mechFilter === m }">{{ mechNames.get(m) ?? m }}</span>
+        <div
+          class="sample-tags"
+          :title="(docOf(s).mechanisms ?? []).map((m) => mechNames.get(m) ?? m).join('、')"
+        >
+          <span v-for="m in docOf(s).mechanisms ?? []" :key="m" class="tag" :class="{ active: mechFilter === m }" :title="mechNames.get(m) ?? m">{{ mechNames.get(m) ?? m }}</span>
         </div>
         <div v-if="expanded === s.key" class="sample-detail">
           <h4>为什么好玩</h4>
@@ -152,6 +157,7 @@ function docOf(s: SampleEntry): SampleDocLike {
 .sample-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
   gap: 14px;
 }
 .sample-card {
@@ -164,14 +170,23 @@ function docOf(s: SampleEntry): SampleDocLike {
 }
 .sample-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 44px;
 }
 .sample-name {
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sample-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .sample-zone,
 .sample-confidence {
@@ -181,8 +196,15 @@ function docOf(s: SampleEntry): SampleDocLike {
 .sample-tags {
   margin-top: 8px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow: hidden;
+  /* 固定单行高度，避免标签多的卡片（如伯明翰）比同行高出一行 */
+  min-height: 20px;
+  max-height: 20px;
+}
+.sample-tags .tag {
+  flex: 0 0 auto;
 }
 .tag {
   border: 1px solid var(--line);
@@ -190,6 +212,10 @@ function docOf(s: SampleEntry): SampleDocLike {
   padding: 1px 9px;
   font-size: 12px;
   color: var(--muted);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tag.active {
   border-color: var(--color-primary);

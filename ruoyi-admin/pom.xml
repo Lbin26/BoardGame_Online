@@ -167,6 +167,20 @@
             <version>${revision}</version>
         </dependency>
 
+        <!--  桌游对战模块：爆炸猫（Exploding Kittens）  -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>dicego-explodingkittens</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!--  桌游对战模块：大富翁（Monopoly）  -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>dicego-monopoly</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
         <!-- Spring Boot Admin 客户端 -->
         <dependency>
             <groupId>de.codecentric</groupId>

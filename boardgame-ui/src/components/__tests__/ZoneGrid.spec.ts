@@ -14,7 +14,7 @@ describe('ZoneGrid', () => {
     const w = mount(ZoneGrid, { props: { zones: ZONES } })
     const statuses = w.findAll('.zone-card .zone-status').map((s) => s.text())
     expect(statuses).toEqual([
-      '4款', // 派对/聚会：德国心脏病 + 胡闹运动会 + 印加宝藏 + UNO
+      '5款', // 派对/聚会：德国心脏病 + 胡闹运动会 + 印加宝藏 + UNO + 爆炸猫
       '1款', // 家庭/亲子：飞行棋
       '1款', // 卡牌构筑：璀璨宝石
       '2款', // 叙事/身份：王权骰铸 + 阿瓦隆

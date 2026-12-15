@@ -43,14 +43,21 @@ describe('GameList', () => {
     expect(cards).toHaveLength(GAMES.length)
 
     const posters = cards.filter((c) => c.classes().includes('has-poster'))
-    expect(posters).toHaveLength(10)
+    // 13 款静态目录游戏全部已登记海报（含 2026-12-15 补齐的象棋/围棋/五子棋）
+    expect(posters).toHaveLength(GAMES.length)
     const urls = posters.map((c) => c.attributes('style') ?? '')
-    for (const key of ['magicalAthlete', 'incanGold', 'splendor', 'diceThrone', 'halliGalli', 'avalon', 'brass', 'root', 'ludo', 'uno']) {
+    for (const key of GAMES.map((g) => g.key)) {
       expect(urls.some((u) => u.includes(`/posters/${key}.webp`))).toBe(true)
     }
-    // 象棋等没有海报的游戏不铺背景
-    expect(cards[0].classes()).not.toContain('has-poster')
-    expect(cards[0].attributes('style')).not.toContain('--poster')
+  })
+  it('does not apply poster background to a game without a registered poster', () => {
+    // 用一个未登记海报的 key 验证兜底：仍展示卡片，但不铺背景
+    const ghost = { ...GAMES[0], key: 'noPosterGame', name: '无海报测试游戏' }
+    const w = mount(GameList, { props: { zone: abstract, games: [ghost] } })
+    const card = w.find('.game-entry')
+    expect(card.text()).toContain('无海报测试游戏')
+    expect(card.classes()).not.toContain('has-poster')
+    expect(card.attributes('style')).not.toContain('--poster')
   })
   it('板块入口已并入规则页：大厅只保留规则链接，不再显示进入板块', async () => {
     const w = mount(GameList, { props: { zone: findZone('strategy')!, games: gamesInZone('strategy') } })

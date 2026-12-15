@@ -29,7 +29,7 @@ describe('catalog games', () => {
     expect(by('gomoku').playable).toBe(false)
     expect(gamesInZone('abstract').map((g) => g.key)).toEqual(['xiangqi', 'go', 'gomoku'])
     expect(gamesInZone('card').map((g) => g.key)).toEqual(['splendor'])
-    expect(gamesInZone('party').map((g) => g.key)).toEqual(['halliGalli', 'magicalAthlete', 'incanGold', 'uno'])
+    expect(gamesInZone('party').map((g) => g.key)).toEqual(['halliGalli', 'magicalAthlete', 'incanGold', 'uno', 'explodingKittens'])
     expect(gamesInZone('strategy').map((g) => g.key)).toEqual(['brass', 'root'])
     expect(gamesInZone('family').map((g) => g.key)).toEqual(['ludo'])
     expect(by('ludo')).toMatchObject({ zone: 'family', playable: true, players: 4 })
@@ -37,6 +37,7 @@ describe('catalog games', () => {
     expect(by('halliGalli')).toMatchObject({ zone: 'party', playable: true, players: 6 })
     expect(by('magicalAthlete')).toMatchObject({ zone: 'party', playable: true, players: 6 })
     expect(by('incanGold')).toMatchObject({ zone: 'party', playable: true, players: 8 })
+    expect(by('explodingKittens')).toMatchObject({ zone: 'party', playable: true, players: 5 })
   })
 })
 

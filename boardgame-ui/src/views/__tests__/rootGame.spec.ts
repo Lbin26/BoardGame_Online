@@ -156,14 +156,14 @@ describe('Root 对局页', () => {
     expect(wrapper.text()).toContain('猫侯爵')
     expect(wrapper.text()).toContain('流浪者')
     // bob 非房主，看不到开始按钮
-    expect(wrapper.find('.waiting-actions .primary').exists()).toBe(false)
+    expect(wrapper.find('.waiting-ops .primary').exists()).toBe(false)
   })
 
   it('房主看到开始按钮并发送 START_GAME', async () => {
     mocks.roomData.room = { ...waitingRoom(), hostName: 'bob' }
     const wrapper = mountPage()
     await flushPromises()
-    const btn = wrapper.find('.waiting-actions .primary')
+    const btn = wrapper.find('.waiting-ops .primary')
     expect(btn.exists()).toBe(true)
     await btn.trigger('click')
     expect(mocks.send).toHaveBeenCalledWith({ type: 'START_GAME', payload: {} })

@@ -817,8 +817,8 @@ async function copyRoomId(): Promise<void> {
     <!-- 等待区：座位卡 + 英雄选择 -->
     <div v-if="room && !inGame" class="waiting">
       <section class="panel">
-        <h2>入座与英雄</h2>
-        <p class="hint">点击空位入座，再选择一名英雄。至少 2 人且全部选好英雄后由房主开局。</p>
+        <h2>骰子王座 · 等待开局</h2>
+        <p class="hint">2-4 人 · 点击空位入座并选英雄 · 全部选好后由房主开局</p>
         <div class="seat-grid">
           <button
             v-for="seat in room.seats"
@@ -830,27 +830,29 @@ async function copyRoomId(): Promise<void> {
               mine: seat.name === myName,
               free: !seat.name,
             }"
-            @click="takeSeat(seat.seatNo)"
+            @click="seat.name === myName ? standUp() : takeSeat(seat.seatNo)"
           >
-            <div class="seat-no">{{ seat.seatNo }}号位</div>
+            <div class="seat-no">{{ seat.seatNo }} 号位</div>
+          <template v-if="seat.name">
             <div class="seat-player">
-              {{ seat.name ?? '空位' }}
-              <span v-if="seat.afk" class="afk-tag">待机</span>
+              {{ seat.name }}
+              <span v-if="seat.name === room.hostName" class="host-badge">房主</span>
+              <span v-if="seat.afk" class="afk-tag">💤 待机</span>
             </div>
             <div class="seat-conn" :class="seat.online ? 'on' : 'off'">
-              {{ seat.name ? (seat.online ? '在线' : '离线') : '点击入座' }}
+              {{ seat.online ? '在线' : '离线' }}
             </div>
-            <div v-if="seat.heroId" class="seat-hero" :style="{ '--hero': heroMeta(seat.heroId).color }">
-              <span class="hero-badge">{{ heroMeta(seat.heroId).icon }}</span>
-              {{ heroName(seat.heroId) }}
-            </div>
-            <span v-if="seat.name === room.hostName" class="host-badge">房主</span>
-            <span
-              v-if="seat.name === myName && seat.name !== room.hostName"
-              class="seat-act"
-              role="button"
-              @click.stop="standUp"
-            >起身</span>
+            <div v-if="seat.name === myName" class="seat-tip">点击起身</div>
+          </template>
+          <template v-else>
+            <div class="seat-player">空位</div>
+            <div class="seat-conn">点击入座</div>
+          </template>
+          <!-- 特有机制：入座后选英雄 -->
+          <div v-if="seat.heroId" class="seat-hero" :style="{ '--hero': heroMeta(seat.heroId).color }">
+            <span class="hero-badge">{{ heroMeta(seat.heroId).icon }}</span>
+            {{ heroName(seat.heroId) }}
+          </div>
           </button>
         </div>
 
@@ -874,11 +876,11 @@ async function copyRoomId(): Promise<void> {
             <span class="hero-skills">{{ hero.skills.length }} 个技能 · {{ hero.skills.map(skillNeedText).filter(Boolean).join(' / ') }}</span>
           </button>
         </div>
-        <div class="waiting-actions">
+        <div class="waiting-ops">
           <button v-if="isHost" type="button" class="primary" :disabled="!allReady" @click="startGame">
-            开始对局（{{ seatCount }}/{{ room.maxPlayers }}）
+            开始对局（至少 2 人）
           </button>
-          <span v-else class="hint">等待房主开始对局…</span>
+          <p v-else class="hint">等待房主 {{ room.hostName }} 开局</p>
           <span v-if="isHost && !allReady" class="hint">所有已入座玩家都需选好英雄</span>
         </div>
       </section>
@@ -1503,6 +1505,10 @@ async function copyRoomId(): Promise<void> {
   gap: 4px;
   align-items: center;
   min-height: 116px;
+  width: 100%; background: var(--surface-1); color: var(--ink); font: inherit;
+  &.mine { cursor: pointer; }
+  .host-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary); border: 1px solid var(--color-primary); vertical-align: middle; }
+  .seat-tip { margin-top: 6px; font-size: 11px; color: var(--muted); }
 }
 .seat-hero {
   display: flex;
@@ -1565,7 +1571,7 @@ async function copyRoomId(): Promise<void> {
 }
 .hero-desc { grid-column: 2; font-size: 12px; color: var(--muted); line-height: 1.6; }
 .hero-skills { grid-column: 2; font-size: 11px; color: var(--hero); line-height: 1.6; }
-.waiting-actions .primary {
+.waiting-ops .primary {
   font: inherit;
   font-size: 14px;
   color: #fff;

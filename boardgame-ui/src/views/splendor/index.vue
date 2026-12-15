@@ -505,51 +505,49 @@ useRoomEntry({
       </div>
     </div>
 
-    <!-- 等待中：座位面板 -->
+    <!-- 等待中：与 UNO 同构的座位面板 -->
     <div v-if="room?.status === 'WAITING'" class="waiting">
+      <div class="waiting-head">
+        <h2>宝石商人 · 等待开局</h2>
+        <p class="hint">2-4 人 · 收集宝石兑换贵族 · 先到 15 分获胜</p>
+      </div>
       <div class="seat-grid">
-        <div
+        <button
           v-for="seat in room.seats"
           :key="seat.seatNo"
+          type="button"
           class="seat-card"
           :class="{
             occupied: !!seat.playerName,
             mine: seat.playerName === myName,
             free: !seat.playerName,
           }"
-          @click="chooseSeat(seat.seatNo)"
+          @click="seat.playerName === myName ? doStandUp() : chooseSeat(seat.seatNo)"
         >
           <div class="seat-no">{{ seat.seatNo }} 号位</div>
           <template v-if="seat.playerName">
             <div class="seat-player">
               {{ seat.playerName }}
+              <span v-if="seat.playerName === room.hostName" class="host-badge">房主</span>
               <span v-if="seat.afk || isPlayerAfk(seat.playerName)" class="afk-tag">💤 待机</span>
             </div>
             <div class="seat-conn" :class="seat.connected ? 'on' : 'off'">
               {{ seat.connected ? '在线' : '离线' }}
             </div>
+            <div v-if="seat.playerName === myName" class="seat-tip">点击起身</div>
           </template>
           <template v-else>
             <div class="seat-player">空位</div>
             <div class="seat-conn">点击入座</div>
           </template>
-        </div>
+        </button>
       </div>
 
       <div class="waiting-ops">
-        <el-button v-if="viewerSeatNo" size="small" @click="doStandUp">🚶 起身</el-button>
-        <el-button
-          v-if="isHost"
-          type="primary"
-          :disabled="seatedCount < 2"
-          @click="sendStartGame"
-        >
-          🎮 开局（{{ seatedCount }}/{{ room.maxPlayers }} 已入座）
-        </el-button>
-        <span v-else-if="!viewerSeatNo" class="spectate-hint">
-          👀 观战中 · 点击空位入座{{ room.hostName === '' ? '' : `（房主：${room.hostName}）` }}
-        </span>
-        <span v-else class="spectate-hint">等待房主 {{ room.hostName }} 开局…</span>
+        <button v-if="isHost" class="primary" type="button" :disabled="seatedCount < 2" @click="sendStartGame">
+          开始对局（至少 2 人）
+        </button>
+        <p v-else class="hint">等待房主 {{ room.hostName }} 开局</p>
       </div>
     </div>
 
@@ -913,7 +911,14 @@ useRoomEntry({
   font-size: 12px;
 }
 
-/* ---- 等待中样式见顶部 @include room.room-waiting ---- */
+/* ---- 等待区座位卡补充：与 UNO 完全同构（用主题变量，自动跟随各游戏配色） ---- */
+.waiting-head { text-align: center; h2 { font-family: var(--font-display); font-weight: 400; margin: 0 0 6px; } }
+.seat-card {
+  width: 100%; background: var(--surface-1); color: var(--ink); font: inherit;
+  &.mine { cursor: pointer; }
+  .host-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary); border: 1px solid var(--color-primary); vertical-align: middle; }
+  .seat-tip { margin-top: 6px; font-size: 11px; color: var(--muted); }
+}
 
 /* ---- 牌桌三列：左=玩家面板（固定），中=银行+市场，右=贵族+聊天 ---- */
 .table-layout {

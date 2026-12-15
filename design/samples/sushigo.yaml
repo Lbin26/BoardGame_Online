@@ -1,0 +1,54 @@
+schemaVersion: 1
+meta:
+  key: sushigo
+  name: 寿司拼盘
+  players: { min: 2, max: 5 }
+  durationMin: 15
+  targetWeight: 1
+  zone: card
+mechanisms:
+  - drafting
+  - set-collection
+  - pattern-building
+components: {}
+turnStructure:
+  phases:
+    - key: pick
+      name: 选一张
+      summary: 每人从面前的手牌中秘密选一张，同时亮出后把手牌传给下家（左右方向每轮交替）。
+    - key: pass
+      name: 传递
+      summary: 选完后将剩余手牌传给相邻玩家，重复"选一张—传牌"直到手牌全部分完。
+    - key: score
+      name: 按组合计分
+      summary: 每轮结束按手中寿司组合结算——寿司卷按完整套数、握寿司按数量与种类、鱼子酱按对数、军舰按每对、卷物（maki）按桌面最多/次多排名给分。
+    - key: rounds
+      name: 多轮累积
+      summary: 共进行 3 轮（随人数调整），每轮重新发牌，累计分数最高者胜。
+subsystems:
+  scoring:
+    endTrigger: 完成约定轮数（通常 3 轮）→累计分数最高者胜。
+    vpSources:
+      - key: roll
+        name: 寿司卷成套
+        description: 每凑齐一套（如 2/3/4 张同类型）得对应分。
+      - key: nigiri
+        name: 握寿司
+        description: 同种类按张数得递增分。
+      - key: maki
+        name: 卷物排名
+        description: 桌面 maki 最多者得高分、次多得低分。
+analysis:
+  whyFun: 15 分钟就能打完的轻量轮抽，把"传牌选牌"的取舍做到了极致。每张牌都可能在下家手里变成对手的分数，所以选牌时既要凑自己的组合，又要判断该不该"断别人路"。多种计分维度（成套、按量、比多）同时运行，让每次传牌都要权衡，是极适合家庭与聚会的开胃菜。
+  remixable:
+    - 传牌轮抽——用手牌逐张传递、每次只选一张，把 drafting 做成轻量循环，可借鉴到低成本的选牌框架。
+    - 多计分维度并存——成套、按量、比排名三类目标同时计分，让一张牌有多重价值判断。
+    - 方向交替——每轮改变传牌方向，让"上家喂牌/下家截胡"的关系轮换，制造局势变化。
+    - 断牌意识——意识到"这张不拿就给别人送分"，可借鉴到 drafting 的负外部性设计。
+  pitfalls: 深度有限，运气（发牌与传到你手里的牌）影响明显；人数变化需调整计分卡与轮数，否则 maki 排名奖励失衡；牌少时容易陷入固定套路。本档案取经典版（含寿司卷/握寿司/鱼子酱/军舰/卷物、3 轮）口径，甜点等扩展未纳入。
+  sources:
+    - title: BoardGameGeek - Sushi Go!（传牌轮抽/寿司组合计分）
+      url: https://boardgamegeek.com/boardgame/133473/sushi-go
+    - title: Gamewright - Sushi Go! 官方规则（计分卡组合、轮数与人数调整）
+      url: https://www.gamewright.com
+  confidence: high

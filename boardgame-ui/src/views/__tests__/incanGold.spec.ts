@@ -110,9 +110,9 @@ describe('印加宝藏对局页', () => {
   it('等待区：房主点击开始探险发出 START_GAME', async () => {
     const w = mount(IncanGold, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    expect(w.text()).toContain('探险营地')
+    expect(w.text()).toContain('印加宝藏 · 等待开局')
 
-    const start = w.findAll('button').find((b) => b.text().includes('开始探险'))
+    const start = w.findAll('button').find((b) => b.text().includes('开始对局'))
     expect(start, '房主应看到开始按钮').toBeTruthy()
     await start!.trigger('click')
     expect(mocks.send).toHaveBeenCalledWith({ type: 'START_GAME', payload: {} })
@@ -123,7 +123,7 @@ describe('印加宝藏对局页', () => {
     const w = mount(IncanGold, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const start = w.findAll('button').find((b) => b.text().includes('开始探险'))
+    const start = w.findAll('button').find((b) => b.text().includes('开始对局'))
     expect(start!.attributes('disabled')).toBeDefined()
   })
 

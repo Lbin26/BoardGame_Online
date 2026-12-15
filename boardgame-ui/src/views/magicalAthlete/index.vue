@@ -769,8 +769,12 @@ function cardStyle(key: string): Record<string, string> {
       <button type="button" class="link" @click="router.go(0)">重新进入</button>
     </div>
 
-    <!-- 等待开局：与宝石商人同构的座位卡 + 居中操作区 -->
+    <!-- 等待开局：与 UNO 同构的座位卡 + 居中操作区（保留双角色变体开关） -->
     <section v-if="status === 'WAITING'" class="waiting">
+      <div class="waiting-head">
+        <h2>胡闹运动会 · 等待开局</h2>
+        <p class="hint">2-4 人 · 轮抽组队 · 分场竞速抢分</p>
+      </div>
       <div class="seat-grid">
         <button
           v-for="no in room?.maxPlayers ?? 4"
@@ -782,12 +786,16 @@ function cardStyle(key: string): Record<string, string> {
             mine: mySeat === no,
             free: !room?.seats.find((s) => s.seatNo === no)?.name,
           }"
-          @click="seatAt(no)"
+          @click="room?.seats.find((s) => s.seatNo === no)?.name === myName ? leaveSeat() : seatAt(no)"
         >
           <div class="seat-no">{{ no }} 号位</div>
           <template v-if="room?.seats.find((s) => s.seatNo === no)?.name">
             <div class="seat-player">
               {{ room?.seats.find((s) => s.seatNo === no)?.name }}
+              <span
+                v-if="room?.seats.find((s) => s.seatNo === no)?.name === room?.hostName"
+                class="host-badge"
+              >房主</span>
               <span v-if="room?.seats.find((s) => s.seatNo === no)?.afk" class="afk-tag">💤 待机</span>
             </div>
             <div
@@ -796,6 +804,7 @@ function cardStyle(key: string): Record<string, string> {
             >
               {{ room?.seats.find((s) => s.seatNo === no)?.online ? '在线' : '离线' }}
             </div>
+            <div v-if="mySeat === no" class="seat-tip">点击起身</div>
           </template>
           <template v-else>
             <div class="seat-player">空位</div>
@@ -804,24 +813,15 @@ function cardStyle(key: string): Record<string, string> {
         </button>
       </div>
       <div class="waiting-ops">
-        <el-button v-if="mySeat" size="small" @click="leaveSeat">🚶 起身</el-button>
-        <!-- 恰好 3 人入座时房主可开启双角色变体（仍每人 4 名 / 每场 2 名出场 / 共 2 场） -->
+        <!-- 特有机制：恰好 3 人入座时房主可开启双角色变体（每人 4 名 / 每场 2 名出场 / 共 2 场） -->
         <label v-if="isHost && canOfferDouble" class="variant-toggle">
           <input v-model="useDoubleVariant" type="checkbox" />
           3 人双角色变体（每人 4 张手牌 / 每场 2 名出场 / 共 2 场）
         </label>
-        <el-button
-          v-if="isHost"
-          type="primary"
-          :disabled="seatedCount < 2"
-          @click="startGame"
-        >
-          🎮 开局（{{ seatedCount }}/{{ room?.maxPlayers }} 已入座）
-        </el-button>
-        <span v-else-if="!mySeat" class="spectate-hint">
-          👀 观战中 · 点击空位入座{{ room?.hostName ? `（房主：${room.hostName}）` : '' }}
-        </span>
-        <span v-else class="spectate-hint">等待房主 {{ room?.hostName }} 开局…</span>
+        <button v-if="isHost" class="primary" type="button" :disabled="seatedCount < 2" @click="startGame">
+          开始对局（至少 2 人）
+        </button>
+        <p v-else class="hint">等待房主 {{ room?.hostName }} 开局</p>
       </div>
     </section>
 
@@ -1213,11 +1213,13 @@ function cardStyle(key: string): Record<string, string> {
   color: var(--ink);
 }
 
-/* 座位卡是 <button>，需重置浏览器默认外观（与德国心脏病一致） */
+/* 等待区座位卡补充：与 UNO 完全同构（用主题变量，自动跟随各游戏配色） */
+.waiting-head { text-align: center; h2 { font-family: var(--font-display); font-weight: 400; margin: 0 0 6px; } }
 .seat-card {
-  background: var(--surface-1, transparent);
-  color: var(--ink);
-  font: inherit;
+  width: 100%; background: var(--surface-1); color: var(--ink); font: inherit;
+  &.mine { cursor: pointer; }
+  .host-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary); border: 1px solid var(--color-primary); vertical-align: middle; }
+  .seat-tip { margin-top: 6px; font-size: 11px; color: var(--muted); }
 }
 
 button.primary {

@@ -76,6 +76,18 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/exploding-kittens/:roomId',
+      name: 'explodingKittens',
+      component: () => import('@/views/explodingKittens/index.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/monopoly/:roomId',
+      name: 'monopoly',
+      component: () => import('@/views/monopoly/index.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/root',
       name: 'rootBoard',
       component: () => import('@/views/root/index.vue'),

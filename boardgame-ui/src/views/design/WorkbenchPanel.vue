@@ -4,16 +4,18 @@ import { ElMessage } from 'element-plus'
 
 import {
   runSim, runSweep, validateGame,
-  type BalanceFlag, type RemixResponse, type RunResponse, type SampleEntry, type SweepResponse,
+  type BalanceFlag, type MechanismDetail, type RemixResponse, type RunResponse, type SampleEntry, type SweepResponse,
 } from '@/api/design'
 import { saveDraft } from '@/api/designer'
 import { serializeDraftContent, type SchemeSnapshot, type WorkbenchDraftState } from './draftContent'
+import { gameOverview, humanizeMetrics, humanizeSourceLabel, rubricLabel, simLabel } from './designLabels'
 import { PRESETS } from './presets'
 import SimChart from './SimChart.vue'
 import { flatMetrics, mergeCharts, resultMetric, runCharts, sweepChart } from './simCharts'
 
 const props = defineProps<{
   samples: SampleEntry[]
+  mechanisms?: MechanismDetail[]
   draft?: RemixResponse | null
   /** 从「我的草稿」载入的整页状态；与 draft（重组草案）互斥，优先载入者清空另一个 */
   loadedDraft?: WorkbenchDraftState | null
@@ -24,6 +26,37 @@ const presetKey = ref('')
 const gameText = ref('')
 const configText = ref('')
 const busy = ref(false)
+
+/* ---- 人话优先：模拟配置表单（表单 ↔ configText 双向同步，底层文本不变） ---- */
+const showRawEditors = ref(false)
+const simKind = ref('economy')
+const simRuns = ref(1000)
+const simSeed = ref(42)
+const SIM_KINDS = ['economy', 'conflict', 'dice', 'cards', 'scoring', 'hand'] as const
+
+/** 从 configText 读 seed/runs/sim（正则取值，写不进去就用默认值） */
+function readSimForm(text: string): void {
+  simKind.value = text.match(/^\s*sim:\s*(\w+)/m)?.[1] ?? 'economy'
+  simRuns.value = Number(text.match(/^\s*runs:\s*(\d+)/m)?.[1] ?? 1000)
+  simSeed.value = Number(text.match(/^\s*seed:\s*(\d+)/m)?.[1] ?? 42)
+}
+
+/** 表单改 → 写回 configText 的对应行；其余内容（game/from/overrides）原样保留 */
+function writeSimForm(): void {
+  let text = configText.value
+  const setLine = (key: string, value: string): void => {
+    const re = new RegExp(`^(\\s*)${key}:\\s*.*$`, 'm')
+    if (re.test(text)) text = text.replace(re, `$1${key}: ${value}`)
+    else text = `${text.trimEnd()}\n${key}: ${value}`
+  }
+  setLine('sim', simKind.value)
+  setLine('runs', String(Math.max(1, simRuns.value || 1)))
+  setLine('seed', String(simSeed.value || 0))
+  configText.value = text
+}
+
+/** game.yaml 的人话概览 */
+const overview = computed(() => gameOverview(gameText.value, props.mechanisms ?? []))
 
 const validateResult = ref<{ ok: boolean; errors: string[] } | null>(null)
 const runResult = ref<RunResponse | null>(null)
@@ -85,7 +118,7 @@ watch(() => props.draft, (d) => {
   configText.value = d.configText
   draftId.value = null
   draftName.value = defaultDraftName(d.text)
-  sourceLabel.value = `关键词重组：${d.templateLabel} · ${d.templateName}`
+  sourceLabel.value = `关键词重组：${d.templateLabel}`
   validateResult.value = null
   runResult.value = null
   sweepResult.value = null
@@ -108,15 +141,19 @@ watch(() => props.loadedDraft, (state) => {
   schemes.value = [...(state.comparison ?? [])]
 }, { immediate: true })
 
+/** configText 每次被替换（载入草稿/预置/重组）都重新读表单值 */
+watch(configText, (v) => readSimForm(v), { immediate: true })
+
 /** 用户改动 game.yaml 后不再把编辑器内容标为模板草案 */
 const draftOrigin = computed(() => props.draft && gameText.value === props.draft.text ? props.draft : null)
 
-/** 结果标量（number/string/boolean）→ | 指标 | 值 | 表格；复杂值留给 md 的 yaml 块 */
+/** 结果标量（number/string/boolean）→ | 指标 | 值 | 表格；复杂值留给 md 的 yaml 块；key 翻译成中文 */
 const runScalars = computed(() => {
   if (!runResult.value) return []
-  return Object.entries(runResult.value.result).filter(
+  const scalars = Object.entries(runResult.value.result).filter(
     ([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean',
-  )
+  ) as Array<[string, number | string]>
+  return humanizeMetrics(scalars)
 })
 
 function errMsg(e: unknown): string {
@@ -268,7 +305,7 @@ async function saveDraftPage(): Promise<void> {
 
     <div class="draft-bar">
       <el-input v-model="draftName" class="draft-name" placeholder="草稿名称（留空自动取 game key）" maxlength="100" />
-      <span class="draft-source">来源：{{ sourceLabel }}</span>
+      <span class="draft-source">来源：{{ humanizeSourceLabel(sourceLabel) }}</span>
       <span v-if="draftId" class="draft-bound">草稿 #{{ draftId }} · 保存将更新此草稿</span>
       <span v-else class="draft-bound new">尚未保存</span>
       <button class="btn btn-primary" :disabled="busy || savingDraft" @click="saveDraftPage">
@@ -278,7 +315,7 @@ async function saveDraftPage(): Promise<void> {
 
     <div v-if="loadedDraft" class="draft-origin">
       <div class="draft-origin-title">
-        已从草稿「{{ loadedDraft.name }}」载入 · {{ loadedDraft.sourceLabel }}（可继续编辑并整页保存）
+        已从草稿「{{ loadedDraft.name }}」载入 · {{ humanizeSourceLabel(loadedDraft.sourceLabel) }}（可继续编辑并整页保存）
       </div>
     </div>
 
@@ -293,13 +330,49 @@ async function saveDraftPage(): Promise<void> {
       </div>
     </div>
 
-    <div class="editors">
+    <div class="design-summary">
+      <div class="summary-title">{{ overview.name || '当前设计' }} · 设计概览</div>
+      <div class="summary-grid">
+        <div class="summary-item"><span class="summary-k">适合人数</span><span class="summary-v">{{ overview.players || '待定' }}</span></div>
+        <div class="summary-item"><span class="summary-k">单局时长</span><span class="summary-v">{{ overview.duration || '待定' }}</span></div>
+        <div class="summary-item"><span class="summary-k">用到的机制</span><span class="summary-v">{{ overview.mechanisms.join('、') || '待定' }}</span></div>
+        <div class="summary-item"><span class="summary-k">回合流程</span><span class="summary-v">{{ overview.phases.join(' → ') || '待补充' }}</span></div>
+      </div>
+    </div>
+
+    <div class="sim-form">
+      <div class="sim-form-title">模拟设置</div>
+      <div class="sim-form-row">
+        <label class="sim-field">
+          <span>模拟内容</span>
+          <select v-model="simKind" @change="writeSimForm">
+            <option v-for="k in SIM_KINDS" :key="k" :value="k">{{ simLabel(k) }}</option>
+          </select>
+        </label>
+        <label class="sim-field">
+          <span>模拟次数</span>
+          <input v-model.number="simRuns" type="number" min="1" max="100000" step="100" @change="writeSimForm" />
+        </label>
+        <label class="sim-field">
+          <span>随机种子</span>
+          <input v-model.number="simSeed" type="number" @change="writeSimForm" />
+        </label>
+      </div>
+      <p class="sim-form-hint">次数越多结果越稳定，但耗时更长；同一种子会得到相同结果，方便复现。</p>
+    </div>
+
+    <div class="raw-toggle">
+      <button class="link-btn" type="button" @click="showRawEditors = !showRawEditors">
+        {{ showRawEditors ? '收起高级设置' : '高级：直接编辑设计内容' }}
+      </button>
+    </div>
+    <div v-show="showRawEditors" class="editors">
       <label class="editor">
-        <span class="editor-label">game.yaml（游戏文档）</span>
+        <span class="editor-label">游戏设计（原文）</span>
         <textarea v-model="gameText" class="yaml-area" rows="14" spellcheck="false" />
       </label>
       <label class="editor">
-        <span class="editor-label">sim 配置（yaml）</span>
+        <span class="editor-label">模拟设置（原文）</span>
         <textarea v-model="configText" class="yaml-area" rows="14" spellcheck="false" />
       </label>
     </div>
@@ -323,7 +396,7 @@ async function saveDraftPage(): Promise<void> {
         <span class="flag-level">{{ f.level === 'red' ? '高' : '中' }}</span>
         <strong>{{ f.title }}</strong>
         <span>{{ f.detail }}</span>
-        <em v-if="f.rubric">{{ f.rubric }}</em>
+        <em v-if="f.rubric">检查项：{{ rubricLabel(f.rubric) }}</em>
       </div>
     </div>
 
@@ -343,7 +416,10 @@ async function saveDraftPage(): Promise<void> {
         </tbody>
       </table>
       <SimChart v-for="chart in runChartModels" :key="chart.id" :model="chart" />
-      <pre class="report-md">{{ runResult.md }}</pre>
+      <details class="report-fold">
+        <summary>查看完整报告</summary>
+        <pre class="report-md">{{ runResult.md }}</pre>
+      </details>
       <div class="downloads">
         <button class="btn btn-primary btn-sm" :disabled="savingDraft" @click="saveDraftPage">报告回流草稿</button>
         <button class="btn btn-ghost btn-sm" @click="download(runResult!.md, 'design-report.md', 'text/markdown;charset=utf-8')">下载 md</button>
@@ -353,7 +429,10 @@ async function saveDraftPage(): Promise<void> {
 
     <div v-if="sweepResult" class="sweep-result">
       <SimChart v-if="sweepChartModel" :model="sweepChartModel" />
-      <pre class="report-md">{{ sweepResult.md }}</pre>
+      <details class="report-fold">
+        <summary>查看完整报告</summary>
+        <pre class="report-md">{{ sweepResult.md }}</pre>
+      </details>
       <div class="downloads">
         <button class="btn btn-primary btn-sm" :disabled="savingDraft" @click="saveDraftPage">报告回流草稿</button>
         <button class="btn btn-ghost btn-sm" @click="download(sweepResult!.md, 'design-sweep.md', 'text/markdown;charset=utf-8')">下载 md</button>
@@ -626,5 +705,57 @@ async function saveDraftPage(): Promise<void> {
   cursor: pointer;
   padding: 0;
   font-size: 12px;
+}
+
+/* 人话优先：设计概览 + 模拟设置表单 */
+.design-summary {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+.summary-title { color: var(--ink); font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 18px; }
+.summary-item { display: flex; gap: 10px; font-size: 13px; }
+.summary-k { flex: 0 0 68px; color: var(--muted); }
+.summary-v { color: var(--ink); line-height: 1.5; }
+
+.sim-form {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 12px 16px;
+  margin-bottom: 10px;
+}
+.sim-form-title { color: var(--ink); font-weight: 600; font-size: 14px; margin-bottom: 10px; }
+.sim-form-row { display: flex; gap: 16px; flex-wrap: wrap; }
+.sim-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.sim-field select,
+.sim-field input {
+  background: var(--surface-3);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  min-width: 130px;
+}
+.sim-form-hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.raw-toggle { margin: 8px 0; }
+.report-fold { margin: 10px 0; font-size: 13px; }
+.report-fold summary { cursor: pointer; color: var(--color-primary); }
+.report-md {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  color: var(--ink);
+  margin-top: 8px;
 }
 </style>

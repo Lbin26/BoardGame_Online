@@ -289,39 +289,45 @@ async function copyRoomId(): Promise<void> {
 
     <div v-if="room && !inGame" class="room-body">
       <section class="panel">
-        <h2>探险营地</h2>
-        <p class="hint">点击空位入座。至少 3 人后由房主开始，共 5 轮探险。</p>
+        <div class="waiting-head">
+          <h2>印加宝藏 · 等待开局</h2>
+          <p class="hint">3-5 人 · 下矿分宝 · 同种灾难第二次即团灭</p>
+        </div>
         <div class="seat-grid">
-          <div
+          <button
             v-for="seat in room.seats"
             :key="seat.seatNo"
-            class="seat"
+            type="button"
+            class="seat-card"
             :class="{
               occupied: !!seat.name,
               mine: seat.name === myName,
               free: !seat.name,
             }"
-            @click="takeSeat(seat.seatNo)"
+            @click="seat.name === myName ? standUp() : takeSeat(seat.seatNo)"
           >
-            <span class="seat-no">{{ seat.seatNo }}</span>
+            <div class="seat-no">{{ seat.seatNo }} 号位</div>
             <template v-if="seat.name">
-              <span class="seat-name">{{ seat.name }}</span>
-              <span v-if="seat.name === room.hostName" class="host-badge">房主</span>
-              <button v-if="seat.name === myName" type="button" class="seat-act" @click.stop="standUp">
-                起身
-              </button>
+              <div class="seat-player">
+                {{ seat.name }}
+                <span v-if="seat.name === room.hostName" class="host-badge">房主</span>
+              </div>
+              <div class="seat-conn" :class="seat.online ? 'on' : 'off'">
+                {{ seat.online ? '在线' : '离线' }}
+              </div>
+              <div v-if="seat.name === myName" class="seat-tip">点击起身</div>
             </template>
             <template v-else>
-              <span class="seat-name">空位</span>
-              <span class="seat-empty-hint">点击入座</span>
+              <div class="seat-player">空位</div>
+              <div class="seat-conn">点击入座</div>
             </template>
-          </div>
-        </div>
-        <div class="waiting-actions">
-          <button v-if="isHost" type="button" class="primary" :disabled="seatCount < 3" @click="startGame">
-            🏺 开始探险（{{ seatCount }}/3）
           </button>
-          <span v-else class="hint">等待房主开始探险…</span>
+        </div>
+        <div class="waiting-ops">
+          <button v-if="isHost" type="button" class="primary" :disabled="seatCount < 3" @click="startGame">
+            开始对局（至少 3 人）
+          </button>
+          <p v-else class="hint">等待房主 {{ room.hostName }} 开局</p>
         </div>
       </section>
       <section class="panel">
@@ -480,6 +486,8 @@ async function copyRoomId(): Promise<void> {
 @include room.round-info;
 @include room.conn-dot;
 @include room.room-banner;
+@include room.room-waiting;
+@include room.afk-tag;
 
 .incan-room {
   min-height: 100vh;
@@ -516,62 +524,13 @@ async function copyRoomId(): Promise<void> {
   line-height: 1.9;
   strong { color: var(--color-primary); }
 }
-.seat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
-.seat {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
-  &:hover { border-color: var(--accent-hover); }
-  &.free {
-    border-style: dashed;
-    color: var(--muted);
-    &:hover { background: var(--accent-soft); }
-  }
-  &.occupied:not(.mine) { cursor: not-allowed; }
-  &.mine { border-color: var(--color-primary); background: var(--accent-soft); }
-}
-.seat-no {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  font-size: 12px;
-}
-.seat-name { flex: 1; font-size: 14px; }
-.seat-empty-hint { font-size: 12px; color: var(--muted); }
-.host-badge {
-  font-size: 11px;
-  color: var(--color-primary);
-}
-.seat-act {
-  font: inherit;
-  font-size: 12px;
-  color: var(--muted);
-  background: transparent;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  padding: 3px 8px;
-  cursor: pointer;
-  &:hover { color: var(--ink); border-color: var(--accent-hover); }
-}
-.waiting-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 18px;
+/* 等待区座位卡补充：与 UNO 完全同构（基础样式见 @include room.room-waiting） */
+.waiting-head { text-align: center; h2 { font-family: var(--font-display); font-weight: 400; margin: 0 0 6px; } }
+.seat-card {
+  width: 100%; background: var(--surface-1); color: var(--ink); font: inherit;
+  &.mine { cursor: pointer; }
+  .host-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary); border: 1px solid var(--color-primary); vertical-align: middle; }
+  .seat-tip { margin-top: 6px; font-size: 11px; color: var(--muted); }
 }
 .primary {
   font: inherit;

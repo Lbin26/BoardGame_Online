@@ -163,6 +163,16 @@ export const GAMES: Game[] = [
     mechanisms: ['颜色匹配', '手牌管理', '反应'],
   },
   {
+    key: 'explodingKittens',
+    name: '爆炸猫 Exploding Kittens',
+    zone: 'party',
+    playable: true,
+    desc: '摸牌赌命 · 拆弹转嫁 · 2-5 人',
+    story: '牌堆里藏着爆炸猫，轮流转到谁都可能引爆。用跳过、预见未来、洗牌化险为夷，赌到最后没炸的人活下来。',
+    players: 5,
+    mechanisms: ['推运气', '手牌管理', '风险转嫁'],
+  },
+  {
     key: 'root',
     name: '茂林源记 Root',
     zone: 'strategy',
@@ -186,6 +196,23 @@ export const POSTER_GAME_KEYS = new Set([
   'root',
   'ludo',
   'uno',
+  // 2026-12-15 大厅占位游戏海报（按 game_code 转驼峰后的 key 登记）
+  'sanguosha',
+  'loveLetter',
+  'hanabi',
+  'monopoly',
+  'ticketToRide',
+  'catan',
+  'werewolf',
+  'dixit',
+  'carcassonne',
+  'citadels',
+  'explodingKittens',
+  'connectFour',
+  // 棋类（abstract 分区，xiangqi 已在后端登记为可玩）
+  'xiangqi',
+  'go',
+  'gomoku',
 ])
 
 /**

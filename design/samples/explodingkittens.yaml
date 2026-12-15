@@ -1,0 +1,45 @@
+schemaVersion: 1
+meta:
+  key: explodingkittens
+  name: 爆炸猫
+  players: { min: 2, max: 5 }
+  durationMin: 15
+  targetWeight: 1
+  zone: party
+mechanisms:
+  - hand-management
+  - push-your-luck
+  - reaction
+components: {}
+turnStructure:
+  phases:
+    - key: takeTurn
+      name: 行动
+      summary: 轮到自己时可先任意打出若干张功能牌（跳过、攻击、预见未来、洗牌、拿顶部牌、逼牌），也可不出直接结束行动。
+    - key: draw
+      name: 摸牌赌命
+      summary: 结束行动后必须摸一张牌——摸到普通牌则安全收入手牌，摸到"爆炸猫"则立即出局，除非手中有"拆弹猫"可打出抵消并把它放回弃牌堆。
+    - key: explode
+      name: 爆炸结算
+      summary: 无拆弹猫的玩家爆炸出局，其手牌保留但不参与；当场上只剩一名玩家时游戏结束，该玩家获胜。
+subsystems:
+  scoring:
+    endTrigger: 场上只剩一名存活玩家→该玩家获胜。
+    vpSources:
+      - key: survival
+        name: 存活胜利
+        description: 最后一个没摸到爆炸猫的玩家获胜。
+analysis:
+  whyFun: 把"俄罗斯轮盘"式的赌博感做成轻松卡牌。每回合都要在"继续出功能牌攒优势"和"见好就收结束回合"之间权衡，而摸牌那一刻的翻牌悬念是持续的心跳来源。攻击牌把风险甩给下家、预见未来偷看顶牌、逼牌掠夺资源，互动性强且笑点密集，插画风格也让氛围轻松。
+  remixable:
+    - 摸牌即赌命——把回合尾声的"抽牌"设为可能触发淘汰的判定，可借鉴到 push-your-luck 的风险决策。
+    - 抵消牌（拆弹猫）——为致命事件配一张"救命牌"，让风险可控且保留反转，可借鉴到 reaction 的应对设计。
+    - 风险转嫁——攻击牌让下家多摸一次、把厄运推给对手，可借鉴到定向施加风险的机制。
+    - 公共牌堆悬顶——把"危险牌"混入共享牌堆制造全场共同压力，可借鉴到共用威胁池设计。
+  pitfalls: 运气成分较重，起手与摸牌顺序影响很大，策略上限有限；5 人局被炸出局后需长时间旁观（虽部分版本给予遗言类补偿）；功能牌组合较多，新手需熟悉牌效。本档案取基础版（56 张牌、含拆弹猫与常见功能牌）口径，扩展牌组与主题版未纳入。
+  sources:
+    - title: BoardGameGeek - Exploding Kittens（摸牌赌命/拆弹/风险转嫁）
+      url: https://boardgamegeek.com/boardgame/172225/exploding-kittens
+    - title: Exploding Kittens 官方规则（回合流程与功能牌效果）
+      url: https://www.explodingkittens.com
+  confidence: high

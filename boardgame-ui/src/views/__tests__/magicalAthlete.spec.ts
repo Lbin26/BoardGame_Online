@@ -277,7 +277,7 @@ describe('M5 3 人双角色变体前端适配', () => {
     expect(toggle.exists(), '3 人局应显示双角色变体开关').toBe(true)
     await toggle.setValue(true)
 
-    const startBtn = w.findAll('.waiting-ops button').find((b) => b.text().includes('开局'))
+    const startBtn = w.findAll('.waiting-ops button').find((b) => b.text().includes('开始对局'))
     expect(startBtn, '应存在开局按钮').toBeTruthy()
     await startBtn!.trigger('click')
     expect(mocks.send).toHaveBeenCalledWith({
@@ -299,7 +299,7 @@ describe('M5 3 人双角色变体前端适配', () => {
     await flushPromises()
 
     expect(w.find('.variant-toggle').exists(), '2 人局不应提供双角色开关').toBe(false)
-    const startBtn = w.findAll('.waiting-ops button').find((b) => b.text().includes('开局'))
+    const startBtn = w.findAll('.waiting-ops button').find((b) => b.text().includes('开始对局'))
     await startBtn!.trigger('click')
     expect(mocks.send).toHaveBeenCalledWith({ type: 'START_GAME', payload: {} })
   })

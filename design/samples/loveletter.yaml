@@ -1,0 +1,48 @@
+schemaVersion: 1
+meta:
+  key: loveletter
+  name: 情书
+  players: { min: 2, max: 6 }
+  durationMin: 20
+  targetWeight: 1
+  zone: party
+mechanisms:
+  - bluffing
+  - hand-management
+  - logical-deduction
+components: {}
+turnStructure:
+  phases:
+    - key: draw
+      name: 抽牌
+      summary: 从剩余的牌堆顶抽一张，此时手里有两张牌。
+    - key: play
+      name: 出牌
+      summary: 从两张牌中选一张打出，触发其效果（守卫猜身份、牧师偷看、宫廷侍女免疫、王子强制换牌、国王交换、伯爵夫人弃牌、女侯爵比对点数），另一张留到下一轮。
+    - key: resolve
+      name: 结算效果
+      summary: 按打出牌的效果结算，可能被猜中身份出局、被比对点数淘汰或获得一轮免疫；已出牌进入弃牌堆（部分效果会放回）。
+    - key: round
+      name: 回合判定
+      summary: 当牌堆只剩最后一张时本轮结束，存活玩家亮牌比较点数，点数高者赢一轮标记；先拿到规定数量标记（2~4 人局 4 个，5~6 人局 3 个）者胜。
+subsystems:
+  scoring:
+    endTrigger: 牌堆耗尽→存活者比点数得一轮标记；先达标记数（4 或 3）者获胜。
+    vpSources:
+      - key: token
+        name: 回合胜利标记
+        description: 每轮存活者中手牌点数最高者得 1 个标记，先达标者胜。
+analysis:
+  whyFun: 极简牌堆里藏着扎实的推理密度。每轮只做"抽一张、打一张"两个动作，但记住别人出过什么、猜谁手里还剩什么，构成持续的心理博弈。用 1~8 的点数大小做隐藏强弱排序，守卫猜身份与国王换牌逼你伪装，是"微缩版狼人杀"般的推理快感，16 张牌就能撑起一整局。
+  remixable:
+    - 双牌手牌（抽一打一留一）——用极小手牌容量放大每张牌的信息价值，可借鉴到 hand-management 的取舍设计。
+    - 点数即强度排序——用公开的大小关系（1~8）让"留大牌"成为共识目标，再用地牌打法制造反直觉博弈。
+    - 猜身份即淘汰——守卫类"猜对手 holding 的牌"直接命中出局，可借鉴到 bluffing 的强惩罚断言。
+    - 免疫状态——宫廷侍女提供一轮保护，制造"何时使用免疫"的时机决策与心理威慑。
+  pitfalls: 2 人局体验与多人局差异明显（需采用简化规则）；牌堆极小，运气占比不低，单轮被首轮猜中出局会很快无聊；计分标记数需按人数调整。本档案取经典 16 张版（女侯爵/伯爵夫人版本）口径，扩展角色与主题版未纳入。
+  sources:
+    - title: BoardGameGeek - Love Letter（双牌手牌/猜身份/点数比较）
+      url: https://boardgamegeek.com/boardgame/129622/love-letter
+    - title: AEG - Love Letter 官方规则（16 张牌效果、回合标记、胜利条件）
+      url: https://www.google.com/search?q=Love+Letter+official+rules+AEG
+  confidence: high

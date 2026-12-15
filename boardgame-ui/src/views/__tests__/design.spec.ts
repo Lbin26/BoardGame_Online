@@ -154,7 +154,7 @@ describe('design 工作台', () => {
     await flushPromises()
     expect(mocks.api.remixGame).toHaveBeenCalledWith(['背叛', '竞速', '有限信息'], undefined)
     expect(w.text()).toContain('隐藏身份（背叛）')
-    expect(w.text()).toContain('数值模板：有限信息/推理 · hidden-info')
+    expect(w.text()).toContain('数值模板：有限信息/推理')
     expect(w.find('.draft').text()).toContain('schemaVersion: 1')
   })
 
@@ -186,7 +186,7 @@ describe('design 工作台', () => {
     expect(areas[0].element.value).toBe(draftText)
     expect(areas[1].element.value).toBe(configText)
     expect(w.text()).toContain('来自「关键词重组」的草案')
-    expect(w.text()).toContain('有限信息/推理 · hidden-info')
+    expect(w.text()).toContain('有限信息/推理')
     expect(w.text()).toContain('非平衡结论')
 
     await buttonByText(w, '运行模拟')!.trigger('click')
@@ -232,7 +232,7 @@ describe('design 工作台', () => {
     await buttonByText(w, '运行模拟')!.trigger('click')
     await flushPromises()
     expect(mocks.api.runSim).toHaveBeenCalledWith({ gameText: 'G', configText: 'C' })
-    expect(w.find('.result-table').text()).toContain('probability')
+    expect(w.find('.result-table').text()).toContain('命中概率')
     expect(w.find('.result-table').text()).toContain('0.5')
     expect(w.find('.report-md').text()).toContain('# dice 模拟报告')
     await buttonByText(w, '下载 md')!.trigger('click')
@@ -479,7 +479,7 @@ describe('design 工作台', () => {
     expect(w.text()).toContain('命中骰数的精确分布')
     expect(w.find('.flag-list').text()).toContain('阵营胜率失衡')
     expect(w.find('.flag.red').exists()).toBe(true)
-    expect(w.find('.flag').text()).toContain('3. 先手优势')
+    expect(w.find('.flag').text()).toContain('检查项：先手优势')
   })
 
   it('P2-2 多方案对比：快照入表并随整页保存落库', async () => {

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   ma: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
   throne: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
   root: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
+  monopoly: { listRooms: vi.fn(), getRoom: vi.fn(), createRoom: vi.fn() },
 }))
 
 vi.mock('@/api/xiangqi', () => mocks.chess)
@@ -15,6 +16,7 @@ vi.mock('@/api/halliGalli', () => mocks.hg)
 vi.mock('@/api/magicalAthlete', () => mocks.ma)
 vi.mock('@/api/diceThrone', () => mocks.throne)
 vi.mock('@/api/root', () => mocks.root)
+vi.mock('@/api/monopoly', () => mocks.monopoly)
 
 import { PLAYABLE_ADAPTERS, adapterByGameCode, adapterOf } from '@/constants/gameAdapters'
 
@@ -24,7 +26,7 @@ describe('game adapters registry', () => {
   })
 
   it('可玩桌游都注册了路由与容量范围', () => {
-    expect(PLAYABLE_ADAPTERS.map((a) => a.key)).toEqual(['xiangqi', 'splendor', 'halliGalli', 'magicalAthlete', 'diceThrone', 'incanGold', 'root', 'ludo', 'uno'])
+    expect(PLAYABLE_ADAPTERS.map((a) => a.key)).toEqual(['xiangqi', 'splendor', 'halliGalli', 'magicalAthlete', 'diceThrone', 'incanGold', 'root', 'ludo', 'uno', 'explodingKittens', 'monopoly'])
     expect(adapterOf('halliGalli')!.route('ABC123')).toBe('/halli-galli/ABC123')
     expect(adapterOf('magicalAthlete')!.route('ABC123')).toBe('/magical-athlete/ABC123')
     expect(adapterOf('diceThrone')!.route('ABC123')).toBe('/dice-throne/ABC123')
@@ -38,6 +40,10 @@ describe('game adapters registry', () => {
     expect(adapterOf('ludo')!.capacities).toEqual([2, 3, 4])
     expect(adapterOf('uno')!.route('ABC123')).toBe('/uno/ABC123')
     expect(adapterOf('uno')!.capacities).toEqual([2, 3, 4, 5, 6])
+    expect(adapterOf('explodingKittens')!.route('ABC123')).toBe('/exploding-kittens/ABC123')
+    expect(adapterOf('monopoly')!.route('ABC123')).toBe('/monopoly/ABC123')
+    expect(adapterOf('monopoly')!.capacities).toEqual([2, 3, 4, 5, 6, 7, 8])
+    expect(adapterOf('explodingKittens')!.capacities).toEqual([2, 3, 4, 5])
     expect(adapterOf('unknown')).toBeUndefined()
   })
 
@@ -45,6 +51,8 @@ describe('game adapters registry', () => {
     expect(adapterByGameCode('halli_galli')!.key).toBe('halliGalli')
     expect(adapterByGameCode('magical_athlete')!.key).toBe('magicalAthlete')
     expect(adapterByGameCode('dice_throne')!.key).toBe('diceThrone')
+    expect(adapterByGameCode('exploding_kittens')!.key).toBe('explodingKittens')
+    expect(adapterByGameCode('monopoly')!.key).toBe('monopoly')
     expect(adapterByGameCode('splendor')!.label).toBe('璀璨宝石 Splendor')
     expect(adapterByGameCode('xiangqi')!.route('R1')).toBe('/game/R1')
     expect(adapterByGameCode('nope')).toBeUndefined()

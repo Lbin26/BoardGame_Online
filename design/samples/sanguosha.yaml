@@ -1,0 +1,59 @@
+schemaVersion: 1
+meta:
+  key: sanguosha
+  name: 三国杀
+  players: { min: 2, max: 10 }
+  durationMin: 40
+  targetWeight: 3
+  zone: party
+mechanisms:
+  - hidden-roles
+  - card-driven
+  - reaction
+  - bluffing
+  - variable-player-powers
+components: {}
+turnStructure:
+  phases:
+    - key: prepare
+      name: 准备阶段
+      summary: 按座位顺序开始一个回合，先结算武将的准备阶段技能与延时类锦囊（如乐不思蜀、兵粮寸断）。
+    - key: judge
+      name: 判定阶段
+      summary: 翻开判定区锦囊的判定牌，按花色/点数决定是否生效。
+    - key: draw
+      name: 摸牌阶段
+      summary: 从牌堆摸两张牌（部分武将技能可改变摸牌数）。
+    - key: play
+      name: 出牌阶段
+      summary: 使用手牌中的基本牌（杀/桃/闪）、锦囊牌与装备牌，或发动武将技能；可对攻击范围内目标出"杀"，目标可用"闪"响应。
+    - key: discard
+      name: 弃牌阶段
+      summary: 回合结束时手牌数不得超过当前体力值，超出部分弃置。
+subsystems:
+  scoring:
+    endTrigger: 主公阵亡→反贼胜（内奸需最后单挑主公才算胜）；反贼与内奸全部阵亡→主公与忠臣胜。
+    vpSources:
+      - key: rebel
+        name: 反贼阵营胜利
+        description: 任一反贼杀死主公即全体反贼获胜。
+      - key: loyal
+        name: 主忠阵营胜利
+        description: 主公存活且所有反贼与内奸出局。
+      - key: renegade
+        name: 内奸单人胜利
+        description: 先协助清除反贼忠臣，最后与主公一对一取胜。
+analysis:
+  whyFun: 国产身份局卡牌的巅峰，把"隐藏身份"和"武将技能"深度绑定。主公不知忠奸、反贼暗通款曲、内奸周旋两端——每次出牌既是战术也是表态。杀/闪/桃的响应链与锦囊的连锁结算让单回合就有大量互动，武将技能的千差万别提供了极高的重开可玩性。
+  remixable:
+    - 身份与能力叠加——把 hidden-roles 与 variable-player-powers 组合，让"你是谁"和"你能做什么"同时隐藏，可借鉴到角色驱动卡牌。
+    - 响应链（杀→闪→桃）——用牌的"出招—响应—再响应"构造回合内微博弈，可借鉴到 reaction 机制设计。
+    - 延时锦囊与判定区——把"埋雷—延迟触发—判定花色"做成可视化风险区，可借鉴到状态标记与延迟结算。
+    - 体力即手牌上限——用一个数值同时约束生存与资源，天然制造"留牌还是出牌"的取舍。
+  pitfalls: 身份局需要至少 4 人才有意义，且随人数/config 不同强度差异明显；武将技能多、结算顺序复杂，新手学习成本高；扩展武将之间存在明显强度差，环境失衡常见。本档案取标准版身份局口径（含杀闪桃、基础锦囊、四种身份），军争/国战/2v2 等模式与大量扩展武将未纳入。
+  sources:
+    - title: BoardGameGeek - Legends of the Three Kingdoms（身份局/武将技能/杀闪桃响应）
+      url: https://boardgamegeek.com/boardgame/20550/legends-of-the-three-kingdoms
+    - title: 三国杀官方规则（标准版身份局胜负条件与回合流程）
+      url: https://www.sanguosha.com
+  confidence: medium

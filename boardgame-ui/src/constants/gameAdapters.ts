@@ -13,6 +13,8 @@ import * as rootApi from '@/api/root'
 import * as diceThroneApi from '@/api/diceThrone'
 import * as ludoApi from '@/api/ludo'
 import * as unoApi from '@/api/uno'
+import * as ekApi from '@/api/ek'
+import * as monopolyApi from '@/api/monopoly'
 import type { LastRoomGame } from '@/composables/useLastRoom'
 
 /** 归一化房间摘要：不同游戏的房间 VO 形状不同，统一到这里 */
@@ -394,6 +396,78 @@ const unoAdapter: GameAdapter = {
   },
 }
 
+const explodingKittensAdapter: GameAdapter = {
+  key: 'explodingKittens',
+  gameCode: 'exploding_kittens',
+  label: '爆炸猫 Exploding Kittens',
+  route: (roomId) => `/exploding-kittens/${roomId}`,
+  minPlayers: 2,
+  maxPlayers: 5,
+  capacities: [2, 3, 4, 5],
+  defaultCapacity: 4,
+  async listRooms() {
+    const data = await ekApi.listRooms()
+    return {
+      rooms: data.rooms.map((room) => ({
+        roomId: room.roomId,
+        hostName: room.hostName,
+        maxPlayers: room.maxPlayers,
+        seatedCount: room.seatedCount,
+        status: room.status,
+      })),
+      waitingCount: data.waitingCount,
+      playingCount: data.playingCount,
+    }
+  },
+  async probeRoom(roomId, playerName) {
+    const data = await ekApi.getRoom(roomId, playerName)
+    if (!data.success || !data.room) return { success: false, error: data.error }
+    const room = data.room
+    return {
+      success: true,
+      status: room.status,
+      hostName: room.hostName,
+      maxPlayers: room.maxPlayers,
+      seatedCount: room.seats?.filter((seat) => !!seat.name).length ?? 0,
+    }
+  },
+  async createRoom(playerName, capacity) {
+    const data = await ekApi.createRoom(playerName, capacity)
+    return { success: data.success && !!data.room, roomId: data.room?.roomId, error: data.error }
+  },
+}
+
+const monopolyAdapter: GameAdapter = {
+  key: 'monopoly',
+  gameCode: 'monopoly',
+  label: '大富翁 Monopoly',
+  route: (roomId) => `/monopoly/${roomId}`,
+  minPlayers: 2,
+  maxPlayers: 8,
+  capacities: [2, 3, 4, 5, 6, 7, 8],
+  defaultCapacity: 4,
+  async listRooms() {
+    const data = await monopolyApi.listRooms()
+    return { rooms: data.rooms, waitingCount: data.waitingCount, playingCount: data.playingCount }
+  },
+  async probeRoom(roomId, playerName) {
+    const data = await monopolyApi.getRoom(roomId, playerName)
+    if (!data.success || !data.room) return { success: false, error: data.error }
+    const room = data.room
+    return {
+      success: true,
+      status: room.status,
+      hostName: room.hostName,
+      maxPlayers: room.maxPlayers,
+      seatedCount: room.seats?.filter((seat) => !!seat.name).length ?? 0,
+    }
+  },
+  async createRoom(playerName, capacity) {
+    const data = await monopolyApi.createRoom(playerName, capacity)
+    return { success: data.success && !!data.room, roomId: data.room?.roomId, error: data.error }
+  },
+}
+
 export const GAME_ADAPTERS: Record<LastRoomGame, GameAdapter> = {
   xiangqi: xiangqiAdapter,
   splendor: splendorAdapter,
@@ -404,6 +478,8 @@ export const GAME_ADAPTERS: Record<LastRoomGame, GameAdapter> = {
   root: rootAdapter,
   ludo: ludoAdapter,
   uno: unoAdapter,
+  explodingKittens: explodingKittensAdapter,
+  monopoly: monopolyAdapter,
 }
 
 /** 可在线对战的游戏（大厅房间层按此顺序探测房间号归属） */
@@ -417,6 +493,8 @@ export const PLAYABLE_ADAPTERS: GameAdapter[] = [
   rootAdapter,
   ludoAdapter,
   unoAdapter,
+  explodingKittensAdapter,
+  monopolyAdapter,
 ]
 
 export function adapterOf(key: unknown): GameAdapter | undefined {

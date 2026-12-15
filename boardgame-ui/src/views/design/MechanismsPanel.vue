@@ -44,9 +44,11 @@ function toggle(key: string) {
     <div class="mech-list">
       <div v-for="row in filtered" :key="row.m.key" class="mech-item op rise" @click="toggle(row.m.key)">
         <div class="mech-head">
-          <span class="mech-name">{{ row.m.name }}</span>
-          <span class="mech-en">{{ row.m.nameEn }}</span>
-          <span class="mech-zone">{{ row.m.zone }}</span>
+          <span class="mech-name" :title="row.m.name">{{ row.m.name }}</span>
+          <div class="mech-meta">
+            <span class="mech-en" :title="row.m.nameEn">{{ row.m.nameEn }}</span>
+            <span class="mech-zone">{{ row.m.zone }}</span>
+          </div>
         </div>
         <div v-if="row.m.experiences?.length" class="mech-experiences">
           <span v-for="x in row.m.experiences" :key="x" class="exp-tag" :class="{ hit: row.hits.some((h) => x.toLowerCase().includes(h)) }">{{ x }}</span>
@@ -78,6 +80,7 @@ function toggle(key: string) {
 .mech-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
   gap: 12px;
 }
 .mech-item {
@@ -90,17 +93,32 @@ function toggle(key: string) {
 }
 .mech-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 44px;
 }
 .mech-name {
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mech-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .mech-en,
 .mech-zone {
   color: var(--muted);
   font-size: 12px;
+}
+.mech-en {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mech-experiences {
   display: flex;

@@ -676,8 +676,10 @@ async function copyRoomId(): Promise<void> {
     <!-- 等待区：4 个派系即座位 -->
     <div v-if="room && !inGame" class="room-body">
       <section class="panel">
-        <h2>选择你的派系</h2>
-        <p class="hint">点击派系卡入座。至少 2 名玩家后由房主开始，先积累到 30 声望者获胜。</p>
+        <div class="waiting-head">
+          <h2>茂林源记 · 等待开局</h2>
+          <p class="hint">2-4 人 · 点击派系卡入座 · 先到 30 声望者获胜</p>
+        </div>
         <div class="faction-grid">
           <div
             v-for="seat in room.seats"
@@ -702,11 +704,11 @@ async function copyRoomId(): Promise<void> {
             </div>
           </div>
         </div>
-        <div class="waiting-actions">
+        <div class="waiting-ops">
           <button v-if="isHost" type="button" class="primary" :disabled="seatCount < 2" @click="startGame">
-            🌲 开始对局（{{ seatCount }}/2）
+            开始对局（至少 2 人）
           </button>
-          <span v-else class="hint">等待房主开始对局…</span>
+          <p v-else class="hint">等待房主 {{ room.hostName }} 开局</p>
         </div>
       </section>
       <section class="panel">
@@ -1191,10 +1193,11 @@ async function copyRoomId(): Promise<void> {
 .fc-desc { font-size: 12px; color: var(--muted, #6b7280); margin-top: 2px; }
 .fc-occupant { margin-top: 10px; display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .player-chip { background: var(--faction, #888); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
-.host-badge { font-size: 11px; background: #f59e0b; color: #fff; border-radius: 4px; padding: 1px 6px; }
+.host-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary, #2f7d4f); border: 1px solid var(--color-primary, #2f7d4f); vertical-align: middle; }
 .seat-act { font-size: 11px; border: 1px solid var(--line, #e5e7eb); background: transparent; border-radius: 4px; padding: 1px 8px; cursor: pointer; }
 .seat-empty-hint { font-size: 12px; color: var(--muted, #6b7280); }
-.waiting-actions { margin-top: 16px; .primary { background: #2f7d4f; color: #fff; border: none; border-radius: 8px; padding: 10px 22px; font-size: 14px; cursor: pointer; &:disabled { opacity: .5; cursor: not-allowed; } } }
+.waiting-head { text-align: center; h2 { font-family: var(--font-display); font-weight: 400; margin: 0 0 6px; } }
+.waiting-ops { margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 12px; .primary { background: var(--color-primary, #2f7d4f); color: #fff; border: 1px solid var(--color-primary, #2f7d4f); border-radius: 999px; padding: 10px 22px; font-size: 14px; cursor: pointer; &:disabled { opacity: .5; cursor: not-allowed; } } }
 
 /* 中栏顶部：精简分数统计条（替代原状态栏） */
 .score-strip {

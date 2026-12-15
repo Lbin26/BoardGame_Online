@@ -1,0 +1,54 @@
+schemaVersion: 1
+meta:
+  key: ticketToRide
+  name: 车票之旅
+  players: { min: 2, max: 5 }
+  durationMin: 60
+  targetWeight: 2
+  zone: family
+mechanisms:
+  - route-building
+  - set-collection
+  - hand-management
+components: {}
+turnStructure:
+  phases:
+    - key: draw
+      name: 获取车厢牌
+      summary: 从明置的 5 张车厢牌或牌堆顶取牌（取明置第三张起算可多抽一张），凑齐同色车厢作为"资源"。
+    - key: claim
+      name: 占领路线
+      summary: 支付与路线颜色、长度相符的车厢牌，在两座城市之间放自己的车厢标记占据路线；灰路可用任意同色车厢占领。
+    - key: ticket
+      name: 抽取车票目标
+      summary: 可额外抽目的地车票，承诺连接指定两城，完成后加分、未完成则扣分。
+    - key: score
+      name: 终局计分
+      summary: 有人车厢存量降到阈值以下时触发最后一轮，按已占领路线的长度基础分、完成的车票目标分、最长连续路线奖励结算。
+subsystems:
+  scoring:
+    endTrigger: 任一玩家剩余车厢≤2 时触发最后一轮→按路线分 + 车票目标分（未完成扣分）+ 最长路线奖励结算，总分最高者胜。
+    vpSources:
+      - key: route
+        name: 路线长度分
+        description: 按占据路线格数给分（1/2/3/4/6 格对应 1/2/4/7/10 分）。
+      - key: ticket
+        name: 车票目标分
+        description: 完成连接两城得票面分，未完成倒扣。
+      - key: longest
+        name: 最长路线奖励
+        description: 最长连续车厢路径的玩家额外得分（如 +10）。
+analysis:
+  whyFun: 把"集齐同色卡片"的资源管理与"在地图上连线"的空间规划结合的国民级家庭策略。每回合只需"抽牌"或"占路"两个选择，规则轻松却处处是取舍——是稳扎稳打连自己的目标，还是抢占对手必经的咽喉路线。目的地车票制造隐藏的长线目标，终局结算时的得失揭晓带来强烈满足感。
+  remixable:
+    - 成套支付占路——用"同色 N 张"作为占领成本，把 set-collection 变成空间扩张的货币，可借鉴到路线/网络构建的资源设计。
+    - 隐藏目标车票——用秘密目的地驱动长线规划并配扣分惩罚，可借鉴到 secret-objectives 的计分设计。
+    - 公共明置牌池——5 张明置车厢牌让可用资源半公开，制造"抢色"博弈，可借鉴到共享资源市场的取舍。
+    - 终局触发阈值——以"车厢存量见底"而非固定回合结束，让节奏随玩家进度自适应。
+  pitfalls: 抢色与堵路容易引发针对性对抗，新手可能被卡路线而进度落后；车票目标的抽取时机是门学问，贪多易被扣分；不同版本地图与路线分布差异大，平衡性需按版本评估。本档案取北美基础版口径，欧洲/全球等版本与扩展未纳入。
+  sources:
+    - title: BoardGameGeek - Ticket to Ride（车厢成套/路线占领/车票目标计分）
+      url: https://boardgamegeek.com/boardgame/30549/ticket-to-ride
+    - title: Days of Wonder - Ticket to Ride 官方规则（路线计分表、车票、最长路线奖励）
+      url: https://www.daysofwonder.com/ticket-to-ride
+  confidence: high

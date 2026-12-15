@@ -1,0 +1,52 @@
+schemaVersion: 1
+meta:
+  key: werewolf
+  name: 狼人杀
+  players: { min: 6, max: 12 }
+  durationMin: 30
+  targetWeight: 2
+  zone: narrative
+mechanisms:
+  - hidden-roles
+  - voting
+  - bluffing
+  - logical-deduction
+components: {}
+turnStructure:
+  phases:
+    - key: night
+      name: 夜晚
+      summary: 主持人（上帝）依次唤醒特殊角色秘密行动——狼人选择击杀目标、预言家查验一人身份、女巫决定是否用解药/毒药、猎人确认死亡后能否开枪；夜间信息严格保密。
+    - key: day
+      name: 白天讨论
+      summary: 公布夜间死者，存活玩家轮流发言陈述身份与怀疑对象，用逻辑与话术争取信任、引导票型；死者通常留遗言。
+    - key: vote
+      name: 投票放逐
+      summary: 全员同时投票，得票最多者被放逐出局并亮明身份；平票则无人出局或按所采用版本加赛发言后重投。
+    - key: check
+      name: 胜负判定
+      summary: 每个白天结束后检查阵营存亡——所有狼人出局则好人胜，狼人数达到或超过善良玩家数则狼人胜；内奸、丘比特情侣等特殊身份另有独立胜利条件。
+subsystems:
+  scoring:
+    endTrigger: 全部狼人出局→好人阵营胜；狼人数≥善良玩家数→狼人阵营胜；特殊身份按各自隐藏目标单独判定。
+    vpSources:
+      - key: village
+        name: 好人阵营胜利
+        description: 通过查验与放逐清除全部狼人，且未触发狼人胜利条件。
+      - key: wolf
+        name: 狼人阵营胜利
+        description: 借夜间击杀与白天带票，使场上狼人数不少于善良玩家数。
+analysis:
+  whyFun: 信息不对称下的社交博弈标杆。好人只有碎片线索（查验结果、发言逻辑、投票走向），狼人掌握全场真相却必须伪装；每个白天都是一场"谁在说谎"的公开辩论，谎言与推理层层嵌套。投票放逐把个人判断压缩成集体决策，制造强烈的信任与背叛体验，是隐藏身份类游戏的国民级入门款。
+  remixable:
+    - 夜晚/白天双相位循环——把"私密行动"与"公开决策"拆成两段交替推进，可借鉴到任何含隐藏信息的对抗框架。
+    - 身份非对称能力——每个角色掌握不同信息与行动（查验、救人、开枪），可借鉴到 variable-player-powers 的能力位设计。
+    - 公开辩论 + 投票放逐——把推理结论转化为集体表决的淘汰动作，制造社交压力与从众博弈。
+    - 遗言线索——出局玩家留下信息或开枪反击，延长其离场后的影响力，可借鉴到淘汰后仍影响局势的机制。
+  pitfalls: 体验高度依赖玩家素质与在场人数，冷场或个别玩家强势带节奏会显著破坏平衡；法官（上帝）的控场水平决定流畅度；角色配置失衡（神职过多或过少）、人数不足都会让阵营胜率明显倾斜。本档案取 6~12 人通用身份局口径，各角色技能与胜利细则随版本差异较大。
+  sources:
+    - title: BoardGameGeek - Werewolf（隐藏身份/投票/阵营对抗的经典原型）
+      url: https://boardgamegeek.com/boardgame/984/werewolf
+    - title: Wikipedia - Werewolf (party game)（夜间行动顺序、投票放逐、阵营胜利条件）
+      url: https://en.wikipedia.org/wiki/Werewolf_(party_game)
+  confidence: medium

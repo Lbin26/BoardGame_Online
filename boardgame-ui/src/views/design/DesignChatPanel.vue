@@ -471,7 +471,7 @@ function resetFlow(): void {
           <span v-if="savedDraftId" class="saved-tag">已存草稿 #{{ savedDraftId }}</span>
         </div>
         <div class="artifact-tabs">
-          <button v-for="t in ([['game','game.yaml'],['rules','rules.md'],['sims','模拟'],['rulebook','规则书'],['impl','植入说明']] as const)"
+          <button v-for="t in ([['game','设计文档'],['rules','规则草案'],['sims','模拟'],['rulebook','规则书'],['impl','植入说明']] as const)"
             :key="t[0]" type="button" class="tab" :class="{ active: activeArtifact === t[0] }"
             @click="activeArtifact = t[0]">{{ t[1] }}</button>
         </div>

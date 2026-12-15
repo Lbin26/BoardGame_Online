@@ -28,7 +28,7 @@ import {
   type AdminUserQuery,
 } from '@/api/admin'
 import { fetchPlatformNotices, publishSystemNotice, toSystemNotices, type SystemNotice } from '@/api/notice'
-import { POSTER_GAME_KEYS } from '@/constants/catalog'
+import { POSTER_GAME_KEYS, ZONES } from '@/constants/catalog'
 import { gameCodeToKey } from '@/utils/newGames'
 import { useUserStore } from '@/store/user'
 import DesignerAuditPanel from './DesignerAuditPanel.vue'
@@ -104,6 +104,74 @@ const maxTrend = computed(() => Math.max(1, ...trendPoints.value.map((point) => 
 const heatGames = computed(() => [...games.value].sort((a, b) => b.heat - a.heat).slice(0, 7))
 const onlineGames = computed(() => games.value.filter((game) => game.playable === 1))
 const offlineGames = computed(() => games.value.filter((game) => game.playable === 0))
+
+/** 分区码 → 中文名（复用大厅 ZONES 单一数据源，未登记回退原码） */
+function zoneLabel(code: string): string {
+  return ZONES.find((z) => z.key === code)?.name ?? code
+}
+
+/** game_code → 游戏中文名（房间表只有 gameCode，用游戏定义反查） */
+function gameNameOf(code: string): string {
+  return games.value.find((g) => g.gameCode === code)?.gameName ?? code
+}
+
+/** 分区下拉选项：从数据中出现过的 zoneCode 派生，按 ZONES 顺序排列 */
+const gameZoneOptions = computed(() => {
+  const codes = new Set(games.value.map((g) => g.zoneCode).filter(Boolean))
+  return ZONES.filter((z) => codes.has(z.key)).map((z) => ({ key: z.key, label: z.name }))
+})
+
+// —— 游戏管理筛选（分区 + 名称关键字 + 在线状态）——
+const gameZoneFilter = ref('')
+const gameNameFilter = ref('')
+const gamePlayableFilter = ref('')
+const filteredGames = computed(() => {
+  const kw = gameNameFilter.value.trim().toLowerCase()
+  return games.value.filter((g) => {
+    if (gameZoneFilter.value && g.zoneCode !== gameZoneFilter.value) return false
+    if (gamePlayableFilter.value === '1' && g.playable !== 1) return false
+    if (gamePlayableFilter.value === '0' && g.playable !== 0) return false
+    if (kw && !`${g.gameName} ${g.gameCode}`.toLowerCase().includes(kw)) return false
+    return true
+  })
+})
+
+// —— 游玩数据筛选（分区 + 游戏关键字）——
+const statZoneFilter = ref('')
+const statGameFilter = ref('')
+const filteredStatGames = computed(() => {
+  const kw = statGameFilter.value.trim().toLowerCase()
+  return games.value.filter((g) => {
+    if (statZoneFilter.value && g.zoneCode !== statZoneFilter.value) return false
+    if (kw && !`${g.gameName} ${g.gameCode}`.toLowerCase().includes(kw)) return false
+    return true
+  })
+})
+
+// —— 房间监控筛选（游戏 + 状态 + 房号/房主关键字）——
+const roomGameFilter = ref('')
+const roomStatusFilter = ref('')
+const roomKeyword = ref('')
+const roomGameOptions = computed(() =>
+  [...new Set(rooms.value.map((r) => r.gameCode).filter(Boolean))].sort(),
+)
+const filteredRooms = computed(() => {
+  const kw = roomKeyword.value.trim().toLowerCase()
+  return rooms.value.filter((r) => {
+    if (roomGameFilter.value && r.gameCode !== roomGameFilter.value) return false
+    if (roomStatusFilter.value && r.status !== roomStatusFilter.value) return false
+    if (kw && !`${r.roomId} ${r.gameCode} ${r.hostName}`.toLowerCase().includes(kw)) return false
+    return true
+  })
+})
+
+/** 房间状态下拉选项 */
+const ROOM_STATUS_OPTIONS = [
+  { key: 'WAITING', label: '等待中' },
+  { key: 'PLAYING', label: '对局中' },
+  { key: 'FINISHED', label: '已结束' },
+  { key: 'CLOSED', label: '已关闭' },
+]
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '请求失败'
@@ -565,7 +633,24 @@ onMounted(() => {
           <div class="section-note">
             已上线 {{ onlineGames.length }} 款 · 未上线 {{ offlineGames.length }} 款 · 数据源 game_definition
           </div>
-          <el-table :data="games" border stripe empty-text="暂无游戏定义">
+          <div class="filter-bar">
+            <el-select v-model="gameZoneFilter" class="filter-select" placeholder="全部分区" clearable>
+              <el-option v-for="z in gameZoneOptions" :key="z.key" :label="z.label" :value="z.key" />
+            </el-select>
+            <el-select v-model="gamePlayableFilter" class="filter-sm" placeholder="全部状态" clearable>
+              <el-option label="已上线" value="1" />
+              <el-option label="未上线" value="0" />
+            </el-select>
+            <el-input v-model="gameNameFilter" placeholder="搜索游戏名称 / game_code" clearable />
+            <span class="filter-count">{{ filteredGames.length }} / {{ games.length }}</span>
+            <el-button
+              v-if="gameZoneFilter || gamePlayableFilter || gameNameFilter"
+              link
+              size="small"
+              @click="gameZoneFilter = ''; gamePlayableFilter = ''; gameNameFilter = ''"
+            >清除筛选</el-button>
+          </div>
+          <el-table :data="filteredGames" border stripe empty-text="没有符合条件的游戏">
             <el-table-column label="海报" width="76">
               <template #default="{ row }">
                 <img
@@ -579,7 +664,9 @@ onMounted(() => {
             </el-table-column>
             <el-table-column prop="gameCode" label="game_code" min-width="150" />
             <el-table-column prop="gameName" label="名称" min-width="130" />
-            <el-table-column prop="zoneCode" label="分区" min-width="110" />
+            <el-table-column label="分区" min-width="120">
+              <template #default="{ row }">{{ zoneLabel(row.zoneCode) }}</template>
+            </el-table-column>
             <el-table-column label="上线" width="100">
               <template #default="{ row }">
                 <el-switch
@@ -714,8 +801,24 @@ onMounted(() => {
           </section>
 
           <h3 class="sub-title">全游戏汇总</h3>
-          <el-table :data="games" border stripe empty-text="暂无对局数据">
+          <div class="filter-bar">
+            <el-select v-model="statZoneFilter" class="filter-select" placeholder="全部分区" clearable>
+              <el-option v-for="z in gameZoneOptions" :key="z.key" :label="z.label" :value="z.key" />
+            </el-select>
+            <el-input v-model="statGameFilter" placeholder="搜索游戏名称 / game_code" clearable />
+            <span class="filter-count">{{ filteredStatGames.length }} / {{ games.length }}</span>
+            <el-button
+              v-if="statZoneFilter || statGameFilter"
+              link
+              size="small"
+              @click="statZoneFilter = ''; statGameFilter = ''"
+            >清除筛选</el-button>
+          </div>
+          <el-table :data="filteredStatGames" border stripe empty-text="没有符合条件的游戏">
             <el-table-column prop="gameName" label="游戏" min-width="130" />
+            <el-table-column label="分区" min-width="120">
+              <template #default="{ row }">{{ zoneLabel(row.zoneCode) }}</template>
+            </el-table-column>
             <el-table-column prop="totalMatches" label="累计场次" min-width="110" />
             <el-table-column prop="recentMatches" label="近 7 日" min-width="100" />
             <el-table-column prop="players" label="参与人数" min-width="110" />
@@ -738,9 +841,27 @@ onMounted(() => {
       <el-tab-pane label="房间监控" name="rooms">
         <div v-loading="loading.rooms" class="admin-panel">
           <div class="section-note">房间为内存对象，服务重启后清空；管理员可强制关闭房间（会断开房内玩家）</div>
-          <el-table :data="rooms" border stripe empty-text="当前没有房间">
+          <div class="filter-bar">
+            <el-select v-model="roomGameFilter" class="filter-select" placeholder="全部游戏" clearable>
+              <el-option v-for="code in roomGameOptions" :key="code" :label="code" :value="code" />
+            </el-select>
+            <el-select v-model="roomStatusFilter" class="filter-sm" placeholder="全部状态" clearable>
+              <el-option v-for="s in ROOM_STATUS_OPTIONS" :key="s.key" :label="s.label" :value="s.key" />
+            </el-select>
+            <el-input v-model="roomKeyword" placeholder="搜索房间号 / 房主" clearable />
+            <span class="filter-count">{{ filteredRooms.length }} / {{ rooms.length }}</span>
+            <el-button
+              v-if="roomGameFilter || roomStatusFilter || roomKeyword"
+              link
+              size="small"
+              @click="roomGameFilter = ''; roomStatusFilter = ''; roomKeyword = ''"
+            >清除筛选</el-button>
+          </div>
+          <el-table :data="filteredRooms" border stripe empty-text="没有符合条件的房间">
             <el-table-column prop="roomId" label="房间号" width="110" />
-            <el-table-column prop="gameCode" label="游戏" min-width="150" />
+            <el-table-column label="游戏" min-width="150">
+              <template #default="{ row }">{{ gameNameOf(row.gameCode) }}</template>
+            </el-table-column>
             <el-table-column prop="hostName" label="房主" min-width="130" />
             <el-table-column label="状态" width="110">
               <template #default="{ row }">
@@ -1030,6 +1151,17 @@ onMounted(() => {
 
 .filter-bar .el-input {
   width: 180px;
+}
+.filter-bar .filter-select {
+  width: 160px;
+}
+.filter-bar .filter-sm {
+  width: 130px;
+}
+.filter-count {
+  color: var(--muted);
+  font-size: 12px;
+  align-self: center;
 }
 
 .pager {

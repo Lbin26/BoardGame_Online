@@ -1,0 +1,55 @@
+schemaVersion: 1
+meta:
+  key: doudizhu
+  name: 斗地主
+  players: { min: 3, max: 3 }
+  durationMin: 15
+  targetWeight: 2
+  zone: party
+mechanisms:
+  - card-driven
+  - hand-management
+  - bluffing
+  - cooperation
+components: {}
+turnStructure:
+  phases:
+    - key: bid
+      name: 叫地主
+      summary: 每人轮流叫分（1/2/3 分）或"不叫"，叫分最高者成为地主并获得 3 张底牌；若无人叫则重新发牌。
+    - key: lead
+      name: 出牌
+      summary: 地主先出，按牌型（单张、对子、三带、顺子、连对、飞机、炸弹、王炸等）出牌，后手必须出相同牌型且更大的牌，或选择"不出"过牌。
+    - key: follow
+      name: 跟牌与过牌
+      summary: 两家农民各自独立行动，但目标一致——阻止地主先出完；有人出牌时其余玩家依次选择压过或放弃，一圈无人压过则由最后出牌者重新领出。
+    - key: settle
+      name: 结算
+      summary: 地主先出完牌则地主胜；任一农民先出完牌则两名农民共同胜；按叫分与炸弹/春天等倍数结算积分。
+subsystems:
+  scoring:
+    endTrigger: 地主或任一农民先出完手牌→按身份判定胜负，再乘叫分与倍数结算积分。
+    vpSources:
+      - key: landlord
+        name: 地主胜利
+        description: 地主先出完全部手牌。
+      - key: farmer
+        name: 农民胜利
+        description: 两名农民中任一人先出完手牌。
+      - key: multiplier
+        name: 倍数加成
+        description: 叫分、炸弹、王炸、春天等抬高单局积分。
+analysis:
+  whyFun: 国民级扑克玩法，三人局用"叫地主"把一人推到明面、两人结盟对抗，天然制造 1v2 的张力。牌型组合丰富（顺子、连对、飞机、炸弹），记牌与揣摩成为核心深度；明牌的"该不该炸"、暗牌的"留大还是拆对"充满博弈，一局 15 分钟却信息量十足。
+  remixable:
+    - 竞价定身份——用"叫分"决定谁当对抗方核心，把 auction 与 hidden/公开身份结合，可借鉴到不对称阵营的分配。
+    - 1v2 合作——两名农民目标一致但各自行动，可借鉴到 cooperation 的隐性与显式协同设计。
+    - 牌型压制链——用"同型更大"的规则构造出牌约束，可借鉴到 card-driven 的跟牌判定。
+    - 炸弹倍数——用"掀桌牌"同时改写局势与结算倍率，制造高风险高回报的决策点。
+  pitfalls: 强依赖牌运，起手牌好坏直接决定上限；农民间的配合（谁顶牌、谁跑牌）需要默契，路人局容易失误；倍数叠加可能让单局分差剧烈。本档案取经典三人一副牌（54 张含大小王）口径，二人斗地主、四人两副牌等变体未纳入。
+  sources:
+    - title: 百度百科 - 斗地主（叫地主/牌型/农民合作/倍数规则）
+      url: https://baike.baidu.com/item/斗地主
+    - title: BoardGameGeek - Dou Dizhu（中国国民级三步扑克）
+      url: https://boardgamegeek.com/boardgame/124176/dou-dizhu
+  confidence: high

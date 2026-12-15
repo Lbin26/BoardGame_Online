@@ -79,6 +79,20 @@ const mocks = vi.hoisted(() => ({
     standUp: vi.fn(),
     getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
   },
+  ek: {
+    listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
+    createRoom: vi.fn(),
+    takeSeat: vi.fn(),
+    standUp: vi.fn(),
+    getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
+  },
+  monopoly: {
+    listRooms: vi.fn(async () => ({ rooms: [], waitingCount: 0, playingCount: 0 })),
+    createRoom: vi.fn(),
+    takeSeat: vi.fn(),
+    standUp: vi.fn(),
+    getRoom: vi.fn(async () => ({ success: false, error: '房间不存在' })),
+  },
   // 在线人数是装饰性信息：给默认成功实现，避免各 describe 挂载时产生未处理 rejection
   online: {
     getOnlineCount: vi.fn(async () => ({ success: true, onlineCount: 7 })),
@@ -122,6 +136,8 @@ vi.mock('@/api/root', () => mocks.root)
 vi.mock('@/api/diceThrone', () => mocks.throne)
 vi.mock('@/api/ludo', () => mocks.ludo)
 vi.mock('@/api/uno', () => mocks.uno)
+vi.mock('@/api/ek', () => mocks.ek)
+vi.mock('@/api/monopoly', () => mocks.monopoly)
 vi.mock('@/api/online', () => mocks.online)
 vi.mock('@/composables/useSystemNotices', () => ({
   useSystemNotices: () => ({ ...mocks.notice, notices: ref(mocks.notice.notices) }),
@@ -820,7 +836,15 @@ describe('大厅房间层桌游介绍区', () => {
   })
 
   it('没有海报的游戏仍展示故事但不铺海报背景', async () => {
-    const wrapper = mountLobby(L2)
+    // 用未登记海报的 gameCode 定义，验证无海报兜底（静态目录 13 款现均有海报）
+    mocks.game.getGameDefinitions.mockResolvedValueOnce({
+      success: true,
+      games: [{
+        gameCode: 'ghost_game', gameName: '无海报游戏', zoneCode: 'abstract', playable: true,
+        createTime: null, story: '楚河汉界，运筹帷幄的兜底故事',
+      }] as any[],
+    })
+    const wrapper = mountLobby({ zone: 'abstract', game: 'ghostGame' })
     await flushPromises()
 
     const hero = wrapper.find('.game-hero')

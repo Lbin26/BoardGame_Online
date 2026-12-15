@@ -106,7 +106,7 @@ onMounted(async () => {
         <MyWorksPanel />
       </el-tab-pane>
       <el-tab-pane label="关键词重组" name="remix">
-        <RemixPanel @send-to-workbench="onSendToWorkbench" @draft-saved="onDraftSaved" />
+        <RemixPanel :mechanisms="mechanisms" @send-to-workbench="onSendToWorkbench" @draft-saved="onDraftSaved" />
       </el-tab-pane>
       <el-tab-pane label="样本库" name="samples">
         <SamplesPanel :samples="samples" :mechanisms="mechanisms" />
@@ -117,6 +117,7 @@ onMounted(async () => {
       <el-tab-pane label="模拟工作台" name="workbench">
         <WorkbenchPanel
           :samples="samples"
+          :mechanisms="mechanisms"
           :draft="draft"
           :loaded-draft="loadedDraft"
           @draft-saved="onDraftSaved"
